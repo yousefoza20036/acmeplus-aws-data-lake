@@ -1,0 +1,56 @@
+table kpi_promo_performance
+	lineageTag: 84d439ac-d3ff-5ad5-904f-848112150ab8
+
+	column promo_code
+		dataType: string
+		lineageTag: 9d154a6b-246f-56f5-941f-6ade8d87b238
+		summarizeBy: none
+		sourceColumn: promo_code
+
+	column acquisitions_attempted
+		dataType: int64
+		formatString: #,0
+		lineageTag: 95969fc9-4d86-5955-9b23-dfcf6a7a788a
+		summarizeBy: sum
+		sourceColumn: acquisitions_attempted
+
+	column billable_acquisitions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 7329769d-fa75-501d-b0b9-154050d4235f
+		summarizeBy: sum
+		sourceColumn: billable_acquisitions
+
+	column billable_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 1dc22bdd-929e-551f-bfd6-d5c6419ee34c
+		summarizeBy: none
+		sourceColumn: billable_rate
+
+	column churned_by_end
+		dataType: int64
+		formatString: #,0
+		lineageTag: eadac50f-4627-55f5-b27c-b106a7fa5796
+		summarizeBy: sum
+		sourceColumn: churned_by_end
+
+	column churned_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 3805b57d-a94b-5e8a-88df-caf056d7f0f1
+		summarizeBy: none
+		sourceColumn: churned_share
+
+	partition kpi_promo_performance = m
+		mode: import
+		source =
+				let
+				    kpi_promo_performance_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_promo_performance")
+				in
+				    kpi_promo_performance_view
+
+	annotation PBI_NavigationStepName = kpi_promo_performance_view
+
+	annotation PBI_ResultType = Table
+

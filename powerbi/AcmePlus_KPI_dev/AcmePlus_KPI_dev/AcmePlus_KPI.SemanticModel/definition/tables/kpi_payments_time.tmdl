@@ -1,0 +1,76 @@
+table kpi_payments_time
+	lineageTag: 89ad273d-107e-5fa2-bcd2-5a2c942dcd8d
+
+	measure 'Payment attempts' = SUM ( kpi_payments_time[successful_transactions] ) + SUM ( kpi_payments_time[failed_transactions] )
+		formatString: #,0
+		lineageTag: 87a2050f-730e-540e-8b22-6a526eabaab7
+
+	measure 'Success rate (time)' = DIVIDE ( SUM ( kpi_payments_time[successful_transactions] ), [Payment attempts] )
+		formatString: 0.00%
+		lineageTag: 2d42bed0-c2b7-5d35-b308-292baa1552e6
+
+	measure 'Overall success rate' = CALCULATE ( [Success rate (time)], ALL ( kpi_payments_time ) )
+		formatString: 0.00%
+		lineageTag: 02d59af7-9e54-5368-a7a8-9568055a1d9a
+
+	column day_of_week
+		dataType: string
+		lineageTag: 7b82c620-24f4-5cb1-85ed-f9ba4b6146db
+		summarizeBy: none
+		sourceColumn: day_of_week
+		sortByColumn: day_num
+
+	column hour_utc
+		dataType: int64
+		formatString: 0
+		lineageTag: 2b7d552b-f4d9-55f9-8955-e50ac76e849f
+		summarizeBy: none
+		sourceColumn: hour_utc
+
+	column successful_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 923f10ba-9592-5be2-ab5c-28ba96e9e8f3
+		summarizeBy: sum
+		sourceColumn: successful_transactions
+
+	column failed_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: ea929a74-67cd-55ca-9b23-ab88e546680e
+		summarizeBy: sum
+		sourceColumn: failed_transactions
+
+	column ttv_reported
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 92387189-bd5a-58e4-9e92-1855f041a14a
+		summarizeBy: sum
+		sourceColumn: ttv_reported
+
+	column success_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 3c2e09fb-cd11-50e7-b655-a6f248d5db36
+		summarizeBy: none
+		sourceColumn: success_rate
+
+	column day_num
+		dataType: int64
+		formatString: 0
+		lineageTag: 2a24ed96-5918-5b5d-95cb-7a0d00bd1126
+		summarizeBy: none
+		sourceColumn: day_num
+
+	partition kpi_payments_time = m
+		mode: import
+		source =
+				let
+				    kpi_payments_time_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, CASE v.day_of_week WHEN 'Monday' THEN 1 WHEN 'Tuesday' THEN 2 WHEN 'Wednesday' THEN 3 WHEN 'Thursday' THEN 4 WHEN 'Friday' THEN 5 WHEN 'Saturday' THEN 6 ELSE 7 END AS day_num FROM acmeplus_kpi_dev.kpi_payments_time v")
+				in
+				    kpi_payments_time_view
+
+	annotation PBI_NavigationStepName = kpi_payments_time_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,51 @@
+table kpi_app_version_daily
+	lineageTag: cb409d72-a75c-58ae-aa3c-49d50e7178d4
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: eed09b6e-3475-5acd-9087-5ba222752382
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column app_version
+		dataType: string
+		lineageTag: 23d2f09b-9c3c-5890-8db5-efacc6c200ce
+		summarizeBy: none
+		sourceColumn: app_version
+
+	column events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 44fce24d-2377-5ce9-8c57-3496acb0eb90
+		summarizeBy: sum
+		sourceColumn: events
+
+	column watch_hours
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 223289fc-7c5a-57e4-8442-a6e0b2c13f5e
+		summarizeBy: sum
+		sourceColumn: watch_hours
+
+	column events_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 53b486c4-974f-5bfd-abf7-16ccdd612e2b
+		summarizeBy: none
+		sourceColumn: events_share
+
+	partition kpi_app_version_daily = m
+		mode: import
+		source =
+				let
+				    kpi_app_version_daily_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_app_version_daily")
+				in
+				    kpi_app_version_daily_view
+
+	annotation PBI_NavigationStepName = kpi_app_version_daily_view
+
+	annotation PBI_ResultType = Table
+

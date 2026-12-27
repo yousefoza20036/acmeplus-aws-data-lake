@@ -1,0 +1,214 @@
+# PR check: synth + diff against the deployed dev stacks, posted as a PR comment. Never deploys.
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  id-token: write        # OIDC token for AWS
+  contents: read
+  pull-requests: write   # post the diff comment
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # py_compile writes __pycache__/*.pyc next to each file. Remove them right away:
+      # a .pyc inside cdk/assets/lambda/ would change the Lambda asset hash and show a false diff.
+      - name: Python syntax check (all .py files)
+        run: |
+          find . -name '*.py' -not -path '*/node_modules/*' -not -path '*/cdk.out/*' -print0 \
+            | xargs -0 -t python3 -m py_compile
+          find . -name __pycache__ -type d -not -path '*/node_modules/*' -prune -exec rm -rf {} +
+          test -z "$(find cdk/assets -name '*.pyc')"
+
+      # config/*.json + sql/views/*.sql: required keys, duplicates, read-only SQL, {stage} names, no account IDs
+      - name: Validate config
+        run: python3 validate_config.py
+
+      # Web dashboard: tests run on synthetic DEMO data only (no AWS). They run before the AWS login on purpose.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: dashboard/requirements.txt
+
+      - name: Dashboard tests (demo mode, no AWS)
+        env:
+          DASHBOARD_DEMO: "1"
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -m pip install --quiet -r dashboard/requirements.txt
+          python -m pytest dashboard/tests -q -p no:cacheprovider
+
+      # run-pipeline.yml's helper: inputs, days after the checkpoint, how a pipeline run ended (no AWS)
+      - name: Run-pipeline helper tests (no AWS)
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m pytest .github/scripts -q -p no:cacheprovider
+
+      # All workflows: actionlint (with shellcheck for the run: scripts), pinned image
+      - name: Lint workflows
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+
+      - name: npm ci
+        working-directory: cdk
+        run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gh-pr-${{ github.event.pull_request.number }}
+
+      - name: cdk synth
+        working-directory: cdk
+        run: npx cdk synth --quiet -c alertEmail="${{ vars.ALERT_EMAIL }}"
+
+      # The hosted dashboard stack (dashboard.yml): SYNTH ONLY, never deployed here. Checks the rules of
+      # dashboard/docs/hosting_plan.md: the 2 stacks are byte-identical with and without -c dashboard=open (no
+      # cross-stack exports), 2 vs 3 stacks, no NAT, task reachable only from the ALB, no fixed names, health check.
+      - name: Synth with dashboard
+        working-directory: cdk
+        run: |
+          T="$RUNNER_TEMP"; IP=203.0.113.10/32      # documentation-only address
+          npx cdk synth --quiet -o "$T/synth-plain" -c alertEmail="${{ vars.ALERT_EMAIL }}"
+          # the 3 shapes: https + ip (default), https + public, plain http (DASHBOARD_HTTPS=false fallback)
+          npx cdk synth --quiet -o "$T/synth-https-ip" -c alertEmail="${{ vars.ALERT_EMAIL }}" -c dashboard=open -c dashboardAccess=ip -c dashboardCidrs=$IP
+          npx cdk synth --quiet -o "$T/synth-https-public" -c alertEmail="${{ vars.ALERT_EMAIL }}" -c dashboard=open -c dashboardAccess=public
+          npx cdk synth --quiet -o "$T/synth-http-ip" -c alertEmail="${{ vars.ALERT_EMAIL }}" -c dashboard=open -c dashboardAccess=ip -c dashboardCidrs=$IP -c dashboardHttps=false
+          npx ts-node test/dashboard-checks.ts "$T/synth-plain" "$T/synth-https-ip" https-ip $IP
+          npx ts-node test/dashboard-checks.ts "$T/synth-plain" "$T/synth-https-public" https-public
+          npx ts-node test/dashboard-checks.ts "$T/synth-plain" "$T/synth-http-ip" http-ip $IP
+          # GitHub run role (pipeline-stack.ts part D): exact trust + exactly 4 permissions
+          npx ts-node test/pipeline-run-checks.ts "$T/synth-plain"
+
+      - name: cdk diff
+        working-directory: cdk
+        run: |
+          set -o pipefail
+          npx cdk diff --all -c alertEmail="${{ vars.ALERT_EMAIL }}" 2>&1 | tee ../cdk-diff.txt
+
+      # The full diff is kept as a downloadable file (Actions run page → Artifacts → cdk-diff)
+      - name: Save full diff
+        if: always() && hashFiles('cdk-diff.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cdk-diff
+          path: cdk-diff.txt
+          retention-days: 30
+
+      # A PR comment holds max 65,536 characters, and a state machine change prints its whole definition twice.
+      # So the comment always starts with a short summary; the full diff is added only when it fits.
+      - name: Post diff as PR comment
+        if: always() && hashFiles('cdk-diff.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # summary = stacks, changed resources, changed property names, short old/new values (never long ones)
+          grep -E '^Stack |There were no differences|^\[[-+~]\] |^ (├|└)─ \[[-+~]\] [A-Za-z]|^ +(├|└)─ \[[-+]\] .{1,80}$|Number of stacks' cdk-diff.txt \
+            | grep -vE '─ \[[-+]\] [{[]$' > cdk-summary.txt || true
+          size=$(wc -c < cdk-diff.txt)
+          {
+            echo "### cdk diff (dev) - \`${GITHUB_SHA::7}\`"
+            echo
+            echo "**Summary**"
+            echo '```'
+            cat cdk-summary.txt
+            echo '```'
+            if [ "$size" -le 55000 ]; then
+              echo '<details><summary>Full diff</summary>'
+              echo
+              echo '```'
+              cat cdk-diff.txt
+              echo '```'
+              echo '</details>'
+            else
+              echo "Full diff is too long for a comment ($size characters): open [this run]($RUN_URL) → step **cdk diff**, or download the **cdk-diff** artifact."
+            fi
+          } > comment.md
+          gh pr comment "$PR" --body-file comment.md --edit-last --create-if-none
+
+  # The hosted dashboard's container (dashboard/Dockerfile): built and started here, so a broken image fails the PR
+  # instead of the "open". Only when something that goes into the image changed. No AWS, nothing is pushed.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Did the image inputs change?
+        id: changed
+        run: |
+          files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          if echo "$files" | grep -qE '^(dashboard/|\.dockerignore$|\.streamlit/|config/dl_dq_checks\.json$|sql/views/kpi_dictionary\.sql$)'; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing that goes into the dashboard image changed: build skipped."
+          fi
+
+      - name: docker build (no push)
+        if: steps.changed.outputs.build == 'true'
+        run: docker build -f dashboard/Dockerfile -t acmeplus-dashboard:pr .
+
+      # 1) demo mode: the app must answer /_stcore/health with 200
+      # 2) hosted mode WITHOUT AWS credentials: the start-up sync fails, the app must still start (no crash-loop)
+      #    and log "LIVE DATA NOT LOADED"
+      - name: Smoke test (demo + hosted without AWS)
+        if: steps.changed.outputs.build == 'true'
+        run: |
+          wait_health() {
+            for i in $(seq 1 60); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$1/_stcore/health" || true)
+              if [ "$code" = "200" ]; then echo "port $1: /_stcore/health = 200 after $((i * 3)) s"; return 0; fi
+              sleep 3
+            done
+            echo "::error::port $1: /_stcore/health never answered 200"; return 1
+          }
+          docker run -d --name demo -p 8501:8501 -e DASHBOARD_DEMO=1 acmeplus-dashboard:pr
+          docker run -d --name hosted -p 8502:8501 -e DASHBOARD_HOSTED=1 -e DASHBOARD_SYNC_TIMEOUT=120 -e AWS_EC2_METADATA_DISABLED=true acmeplus-dashboard:pr
+          # 3) behind CloudFront: the live connection (websocket) must accept the public https origin, refuse others
+          docker run -d --name cdn -p 8503:8501 -e DASHBOARD_DEMO=1 -e DASHBOARD_PUBLIC_URL=https://d111111abcdef8.cloudfront.net acmeplus-dashboard:pr
+          status=0
+          wait_health 8501 || status=1
+          wait_health 8502 || status=1
+          wait_health 8503 || status=1
+          ws() {
+            curl -s -i -N --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" \
+              -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Sec-WebSocket-Protocol: streamlit" -H "Origin: $2" \
+              "http://localhost:$1/_stcore/stream" | head -1 | tr -d '\r' || true
+          }
+          echo "websocket, CloudFront origin: $(ws 8503 https://d111111abcdef8.cloudfront.net)"
+          echo "websocket, other origin:      $(ws 8503 https://evil.example)"
+          ws 8503 https://d111111abcdef8.cloudfront.net | grep -q " 101" || { echo "::error::the CloudFront origin was refused (pages would freeze)"; status=1; }
+          ws 8503 https://evil.example | grep -q " 403" || { echo "::error::another origin was accepted"; status=1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8501/)" = "200" || { echo "::error::page / is not 200"; status=1; }
+          docker exec demo id -u | grep -qx 10001 || { echo "::error::the app does not run as the non-root user"; status=1; }
+          docker logs hosted 2>&1 | grep -q "LIVE DATA NOT LOADED" || { echo "::error::hosted start without AWS did not log LIVE DATA NOT LOADED"; status=1; }
+          for c in demo hosted cdn; do
+            echo "----- docker logs $c"; docker logs "$c" 2>&1 | tail -40
+            if docker logs "$c" 2>&1 | grep -q "Traceback"; then echo "::error::$c logged a Traceback"; status=1; fi
+          done
+          docker rm -f demo hosted cdn >/dev/null
+          exit $status

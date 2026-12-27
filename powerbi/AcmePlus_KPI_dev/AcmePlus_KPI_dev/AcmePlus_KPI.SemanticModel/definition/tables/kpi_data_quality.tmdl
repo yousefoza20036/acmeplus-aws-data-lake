@@ -1,0 +1,38 @@
+table kpi_data_quality
+	lineageTag: b59464b7-0b94-525d-a5f7-5001563870c6
+
+	measure 'Quality checks' = COUNTROWS ( kpi_data_quality )
+		formatString: 0
+		lineageTag: 8321c862-9121-5cce-bac4-788cb140f16b
+
+	column check_name
+		dataType: string
+		lineageTag: a9310304-c419-51aa-9983-5f2035dbb314
+		summarizeBy: none
+		sourceColumn: check_name
+
+	column value
+		dataType: int64
+		formatString: #,0
+		lineageTag: 61dda048-e917-5709-aabc-902ac9437af3
+		summarizeBy: sum
+		sourceColumn: value
+
+	column check_group
+		dataType: string
+		lineageTag: e96a4766-79a2-577a-b554-9b7f0c70ac7c
+		summarizeBy: none
+		sourceColumn: check_group
+
+	partition kpi_data_quality = m
+		mode: import
+		source =
+				let
+				    kpi_data_quality_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, CASE WHEN v.check_name LIKE 'ref gap%' THEN 'Reference gaps' WHEN v.check_name LIKE 'quarantine%' THEN 'Quarantine' WHEN v.check_name LIKE 'refunds of FAILED%' THEN 'Generator bug' ELSE 'Excluded / inferred' END AS check_group FROM acmeplus_kpi_dev.kpi_data_quality v")
+				in
+				    kpi_data_quality_view
+
+	annotation PBI_NavigationStepName = kpi_data_quality_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,30 @@
+# Build context of dashboard/Dockerfile (docker build -f dashboard/Dockerfile .) and of the CDK image asset.
+# ALLOW-LIST: everything is excluded, then only what the hosted dashboard needs is let back in
+# (dashboard/docs/hosting_plan.md, section 2). A new file in the repo can never end up in the image by accident.
+*
+
+!dashboard/Dockerfile
+!.streamlit/config.toml
+!config/dl_dq_checks.json
+!sql/views/kpi_dictionary.sql
+!dashboard/app.py
+!dashboard/sync.py
+!dashboard/demo_data.py
+!dashboard/semantic.yaml
+!dashboard/requirements.txt
+!dashboard/lib/
+!dashboard/views/
+!dashboard/queries/
+!dashboard/hosting/
+
+# Never, even inside the folders above (already excluded by "*"; listed so the rule is visible)
+.git
+cdk/node_modules
+cdk/cdk.out
+dashboard/.venv
+dashboard/data
+dashboard/state
+dashboard/saved_views.json
+powerbi
+**/__pycache__
+**/*.pyc

@@ -1,0 +1,82 @@
+table kpi_margin_by_plan_method
+	lineageTag: e50a2c91-f822-5add-9d3a-41294cb7cb5f
+
+	column plan_name
+		dataType: string
+		lineageTag: be1dfa7c-5a5a-5c09-b5d9-813e65542290
+		summarizeBy: none
+		sourceColumn: plan_name
+
+	column business_line
+		dataType: string
+		lineageTag: e7eae5c5-cc20-5716-9386-085df48d273d
+		summarizeBy: none
+		sourceColumn: business_line
+
+	column method
+		dataType: string
+		lineageTag: d44111d2-0381-50e0-a5c9-fcd93f1db71f
+		summarizeBy: none
+		sourceColumn: method
+
+	column successful_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 63c13818-b05e-5622-b3a5-a60fd1e3a8a3
+		summarizeBy: sum
+		sourceColumn: successful_transactions
+
+	column ttv_reported
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5a3ceae3-86b5-52b6-9a0d-c478d0f1aedb
+		summarizeBy: sum
+		sourceColumn: ttv_reported
+
+	column vat_amount
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b98fff92-9c9e-5cf8-a64d-f9d108aaafc4
+		summarizeBy: sum
+		sourceColumn: vat_amount
+
+	column partner_payout
+		dataType: double
+		formatString: #,0.00
+		lineageTag: f8cf67ca-bd47-5fda-b3e6-5b63d9a8703f
+		summarizeBy: sum
+		sourceColumn: partner_payout
+
+	column merchant_payout
+		dataType: double
+		formatString: #,0.00
+		lineageTag: d4fa4cc8-589a-551d-b72b-8a990bbc6de2
+		summarizeBy: sum
+		sourceColumn: merchant_payout
+
+	column platform_keeps
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 3aa2af59-753a-5b34-8fa8-d165828504db
+		summarizeBy: sum
+		sourceColumn: platform_keeps
+
+	column keep_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 5dd79221-18b7-5494-bdba-31de4fe713c2
+		summarizeBy: none
+		sourceColumn: keep_share
+
+	partition kpi_margin_by_plan_method = m
+		mode: import
+		source =
+				let
+				    kpi_margin_by_plan_method_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_margin_by_plan_method")
+				in
+				    kpi_margin_by_plan_method_view
+
+	annotation PBI_NavigationStepName = kpi_margin_by_plan_method_view
+
+	annotation PBI_ResultType = Table
+

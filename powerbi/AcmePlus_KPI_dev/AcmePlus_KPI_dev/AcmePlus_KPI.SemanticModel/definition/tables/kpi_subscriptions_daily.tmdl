@@ -1,0 +1,185 @@
+table kpi_subscriptions_daily
+	lineageTag: 4acefe4e-2f77-5395-b002-edeea8ce48e4
+
+	measure 'Active base latest' = VAR d = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), NOT ISBLANK ( kpi_subscriptions_daily[active_base] ) ) RETURN CALCULATE ( MAX ( kpi_subscriptions_daily[active_base] ), kpi_subscriptions_daily[full_date] = d )
+		formatString: #,0
+		lineageTag: e2651038-bc63-5b23-b0fa-59ffd99247a5
+
+	measure 'Last data day' = FORMAT ( MAX ( kpi_subscriptions_daily[full_date] ), "yyyy-mm-dd" )
+		lineageTag: faf7a2e4-14bc-5fc3-93c0-95be5c7cfe52
+
+	measure 'Subtitle base' = VAR b = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), NOT ISBLANK ( kpi_subscriptions_daily[active_base] ) ) RETURN "Daily snapshot · latest " & FORMAT ( b, "yyyy-mm-dd" ) & IF ( b < MAX ( kpi_subscriptions_daily[full_date] ), " (the last data day has no snapshot yet)", "" )
+		lineageTag: e052d2f6-4c3c-52a5-8455-60aee2f1afcb
+
+	measure 'Days this month so far' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN COUNTROWS ( FILTER ( ALL ( kpi_subscriptions_daily[full_date] ), kpi_subscriptions_daily[full_date] > EOMONTH ( lastDay, -1 ) && kpi_subscriptions_daily[full_date] <= lastDay ) )
+		formatString: 0
+		lineageTag: 8bd9a5b2-0dfe-55a8-a988-146f40f08724
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 6bec323f-625d-5e0a-9b78-8f0a0ab1bc34
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column date_key
+		dataType: int64
+		formatString: 0
+		lineageTag: 9b9c9cd8-e619-521a-b7c0-b3b5210d0790
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column acquisitions_attempted
+		dataType: int64
+		formatString: #,0
+		lineageTag: 924d17ab-c42c-524a-b28d-7f43719433c0
+		summarizeBy: sum
+		sourceColumn: acquisitions_attempted
+
+	column billable_acquisitions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 402a0f13-29e7-5d72-951f-3487ad87669f
+		summarizeBy: sum
+		sourceColumn: billable_acquisitions
+
+	column instant_paid_acquisitions
+		dataType: int64
+		formatString: #,0
+		lineageTag: c505d207-16c3-57fd-b7e8-2d9d770ac5b1
+		summarizeBy: sum
+		sourceColumn: instant_paid_acquisitions
+
+	column never_activated
+		dataType: int64
+		formatString: #,0
+		lineageTag: db69d09a-2bb8-5dcc-8ff0-04789c3ef275
+		summarizeBy: sum
+		sourceColumn: never_activated
+
+	column acquisitions_with_promo
+		dataType: int64
+		formatString: #,0
+		lineageTag: 91ce4c09-3041-5a89-812f-758ac424689c
+		summarizeBy: sum
+		sourceColumn: acquisitions_with_promo
+
+	column reconnections
+		dataType: int64
+		formatString: #,0
+		lineageTag: 8a1e6eef-029e-5fbc-9836-5b22533b94c2
+		summarizeBy: sum
+		sourceColumn: reconnections
+
+	column renewals_due
+		dataType: int64
+		formatString: #,0
+		lineageTag: eefbc93e-8d29-56af-855d-60d80094e267
+		summarizeBy: sum
+		sourceColumn: renewals_due
+
+	column renewals_paid
+		dataType: int64
+		formatString: #,0
+		lineageTag: d513a772-3467-5e5b-b9d1-bc079ea3b89f
+		summarizeBy: sum
+		sourceColumn: renewals_paid
+
+	column churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0050eced-9b4b-53f6-9a4a-29e46fb00f04
+		summarizeBy: sum
+		sourceColumn: churn
+
+	column voluntary_churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: e92c0e94-939f-56c3-bc74-4bd9d51aea1e
+		summarizeBy: sum
+		sourceColumn: voluntary_churn
+
+	column involuntary_churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: f494318a-7fcd-597e-9d16-c8ea3b254f34
+		summarizeBy: sum
+		sourceColumn: involuntary_churn
+
+	column instant_churns
+		dataType: int64
+		formatString: #,0
+		lineageTag: a51b0160-3e70-557a-969b-091db7054a6f
+		summarizeBy: sum
+		sourceColumn: instant_churns
+
+	column upgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: 8259e666-a90b-568f-b83b-25bb9add0a85
+		summarizeBy: sum
+		sourceColumn: upgrades
+
+	column downgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1bc4ec5c-f52f-5c77-8f62-b751d6c32660
+		summarizeBy: sum
+		sourceColumn: downgrades
+
+	column active_base
+		dataType: int64
+		formatString: #,0
+		lineageTag: 503415e4-3b3d-59dd-acd4-433bbbe28685
+		summarizeBy: sum
+		sourceColumn: active_base
+
+	column net_adds
+		dataType: int64
+		formatString: #,0
+		lineageTag: a408ea77-c800-5689-991c-0bce7aef5049
+		summarizeBy: sum
+		sourceColumn: net_adds
+
+	column churn_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 1db02026-ca25-587a-ae14-cf1a7448672d
+		summarizeBy: none
+		sourceColumn: churn_rate
+
+	column renewal_success_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: f3d1bb1b-96ee-5470-adaf-55aad966679b
+		summarizeBy: none
+		sourceColumn: renewal_success_rate
+
+	column instant_churn_pct
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 7f5e0ecd-ba3f-5472-815f-a3d0b3b898e7
+		summarizeBy: none
+		sourceColumn: instant_churn_pct
+
+	column billable_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 1f3ac24f-260a-5b58-97a8-30973a1af743
+		summarizeBy: none
+		sourceColumn: billable_rate
+
+	partition kpi_subscriptions_daily = m
+		mode: import
+		source =
+				let
+				    kpi_subscriptions_daily_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_subscriptions_daily")
+				in
+				    kpi_subscriptions_daily_view
+
+	annotation PBI_NavigationStepName = kpi_subscriptions_daily_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,399 @@
+[
+  {
+    "client": "acmeplus",
+    "config_key": "gatekeeper#payments",
+    "dataset": "payments",
+    "extension": ".csv",
+    "format": "csv",
+    "is_active": true,
+    "note": "fee column appears from a later day, so it is NOT required",
+    "required_columns": [
+      "payment_id",
+      "user_id",
+      "event_id",
+      "amount",
+      "currency",
+      "status",
+      "method",
+      "paid_ts"
+    ],
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "client": "acmeplus",
+    "config_key": "gatekeeper#subscription_events",
+    "dataset": "subscription_events",
+    "extension": ".json",
+    "format": "json",
+    "is_active": true,
+    "required_columns": [
+      "event_id",
+      "user_id",
+      "plan_id",
+      "event_type",
+      "event_ts"
+    ],
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "client": "acmeplus",
+    "config_key": "gatekeeper#usage_events",
+    "dataset": "usage_events",
+    "extension": ".json",
+    "format": "json",
+    "is_active": true,
+    "required_columns": [
+      "usage_id",
+      "user_id",
+      "action",
+      "event_ts"
+    ],
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "client": "acmeplus",
+    "config_key": "gatekeeper#users",
+    "dataset": "users",
+    "extension": ".csv",
+    "format": "csv",
+    "is_active": true,
+    "required_columns": [
+      "user_id",
+      "signup_date",
+      "country",
+      "device",
+      "email",
+      "marketing_opt_in"
+    ],
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "alerts_topic": "acmeplus-alerts-{stage}",
+    "athena": {
+      "dq_database": "acmeplus_dq_{stage}",
+      "workgroup": "acmeplus-{stage}"
+    },
+    "bucket": "acmeplus-lake-oza-2026-{stage}",
+    "client": "acmeplus",
+    "config_key": "pipeline#settings",
+    "crawlers": [
+      "acmeplus-bronze-crawler-{stage}",
+      "acmeplus-bronze-json-crawler-{stage}",
+      "acmeplus-bronze-users-crawler-{stage}"
+    ],
+    "datasets": [
+      "payments",
+      "subscription_events",
+      "usage_events",
+      "users"
+    ],
+    "dq_job": "dl-dq-engine-{stage}",
+    "glue_version": "6.0",
+    "gold_job": "acmeplus-gold-star-{stage}",
+    "is_active": true,
+    "lock_timeout_minutes": 120,
+    "max_consecutive_failures": 3,
+    "max_files_per_run": 1300,
+    "min_pending_files": 1,
+    "prefixes": {
+      "bronze": "bronze/",
+      "landing": "landing/",
+      "quarantine": "quarantine/",
+      "rejected": "quarantine/rejected/",
+      "silver": "silver/"
+    },
+    "registry_ttl_days": 90,
+    "schedule_minutes": 15,
+    "silver_job": "dl-silver-generic-{stage}",
+    "state_machine": "dl-pipeline-{stage}",
+    "updated_at": "2026-11-19T15:54:14Z",
+    "worker_type": "G.1X"
+  },
+  {
+    "apply_mapping": [
+      [
+        "payment_id",
+        "string",
+        "payment_id",
+        "string"
+      ],
+      [
+        "user_id",
+        "string",
+        "user_id",
+        "string"
+      ],
+      [
+        "event_id",
+        "string",
+        "event_id",
+        "string"
+      ],
+      [
+        "amount",
+        "double",
+        "amount",
+        "double"
+      ],
+      [
+        "currency",
+        "string",
+        "currency",
+        "string"
+      ],
+      [
+        "status",
+        "string",
+        "status",
+        "string"
+      ],
+      [
+        "method",
+        "string",
+        "method",
+        "string"
+      ],
+      [
+        "paid_ts",
+        "string",
+        "paid_at",
+        "timestamp"
+      ],
+      [
+        "fee",
+        "double",
+        "fee",
+        "double"
+      ],
+      [
+        "dt",
+        "string",
+        "dt",
+        "string"
+      ]
+    ],
+    "client": "acmeplus",
+    "config_key": "silver#payments",
+    "dataset": "payments",
+    "dedupe_keys": [
+      "payment_id"
+    ],
+    "drop_on_good": [
+      "check_result"
+    ],
+    "glue_dq_publish": true,
+    "is_active": true,
+    "quarantine": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [],
+      "path": "quarantine/payments/",
+      "table": "quarantine_payments"
+    },
+    "repartition_by_partition": false,
+    "replaces_job": "acmeplus-silver-payments",
+    "resolve_choice": [],
+    "select_sql": "SELECT payment_id, user_id, event_id, amount, currency,\n       UPPER(status) AS status,\n       method, paid_at, fee, dt,\n       CASE\n         WHEN user_id IS NULL                            THEN 'null_user'\n         WHEN user_id LIKE 'TEST%'                       THEN 'test_user'\n         WHEN amount < 0 AND UPPER(status) <> 'REFUNDED' THEN 'bad_negative'\n         ELSE 'ok'\n       END AS check_result\nFROM src",
+    "silver": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "silver/payments/",
+      "table": "payments"
+    },
+    "source": {
+      "database": "acmeplus_bronze_{stage}",
+      "format": "csv",
+      "format_options": {
+        "withHeader": true
+      },
+      "table": "payments"
+    },
+    "updated_at": "2026-11-19T15:54:14Z",
+    "workers": 2
+  },
+  {
+    "apply_mapping": [
+      [
+        "user_id",
+        "string",
+        "user_id",
+        "string"
+      ],
+      [
+        "signup_date",
+        "string",
+        "signup_date",
+        "string"
+      ],
+      [
+        "country",
+        "string",
+        "country",
+        "string"
+      ],
+      [
+        "device",
+        "string",
+        "device",
+        "string"
+      ],
+      [
+        "email",
+        "string",
+        "email",
+        "string"
+      ],
+      [
+        "marketing_opt_in",
+        "string",
+        "marketing_opt_in",
+        "string"
+      ],
+      [
+        "dt",
+        "string",
+        "dt",
+        "string"
+      ]
+    ],
+    "client": "acmeplus",
+    "config_key": "silver#users",
+    "dataset": "users",
+    "dedupe_keys": [
+      "user_id",
+      "dt"
+    ],
+    "drop_on_good": [
+      "check_result"
+    ],
+    "glue_dq_publish": true,
+    "is_active": true,
+    "quarantine": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "quarantine/users/",
+      "table": "quarantine_users"
+    },
+    "repartition_by_partition": false,
+    "replaces_job": "acmeplus-silver-users",
+    "resolve_choice": [],
+    "select_sql": "SELECT user_id,\n       signup_date,\n       NULLIF(country, '') AS country,\n       device,\n       email,\n       CASE WHEN LOWER(marketing_opt_in) IN ('1','true','yes') THEN true\n            WHEN LOWER(marketing_opt_in) IN ('0','false','no') THEN false\n       END AS marketing_opt_in,\n       CASE WHEN user_id LIKE 'TEST%' THEN 'test_user' ELSE 'ok' END AS check_result,\n       dt\nFROM src",
+    "silver": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "silver/users/",
+      "table": "users"
+    },
+    "source": {
+      "database": "acmeplus_bronze_{stage}",
+      "format": "csv",
+      "format_options": {
+        "withHeader": true
+      },
+      "table": "users"
+    },
+    "updated_at": "2026-11-19T15:54:14Z",
+    "workers": 2
+  },
+  {
+    "apply_mapping": [],
+    "client": "acmeplus",
+    "config_key": "silver#subscription_events",
+    "dataset": "subscription_events",
+    "dedupe_keys": [
+      "event_id"
+    ],
+    "drop_on_good": [
+      "check_result",
+      "event_ts"
+    ],
+    "glue_dq_publish": false,
+    "is_active": true,
+    "quarantine": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "quarantine/subscription_events/",
+      "table": "quarantine_subscription_events"
+    },
+    "repartition_by_partition": true,
+    "replaces_job": "acmeplus-silver-subscriptions",
+    "resolve_choice": [
+      [
+        "amount",
+        "cast:double"
+      ]
+    ],
+    "select_sql": "SELECT s.*,\n       CASE\n         WHEN user_id IS NULL        THEN 'null_user'\n         WHEN user_id LIKE 'TEST%'   THEN 'test_user'\n         WHEN plan_id IS NULL        THEN 'null_plan'\n         WHEN event_time IS NULL     THEN 'bad_time'\n         ELSE 'ok'\n       END AS check_result\nFROM (SELECT *, to_timestamp(event_ts, \"yyyy-MM-dd'T'HH:mm:ss'Z'\") AS event_time FROM src) s",
+    "silver": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "silver/subscription_events/",
+      "table": "subscription_events"
+    },
+    "source": {
+      "database": "acmeplus_bronze_{stage}",
+      "format": "json",
+      "format_options": {},
+      "table": "subscription_events"
+    },
+    "updated_at": "2026-11-19T15:54:14Z",
+    "workers": 2
+  },
+  {
+    "apply_mapping": [],
+    "client": "acmeplus",
+    "config_key": "silver#usage_events",
+    "dataset": "usage_events",
+    "dedupe_keys": [
+      "usage_id"
+    ],
+    "drop_on_good": [
+      "check_result",
+      "event_ts"
+    ],
+    "glue_dq_publish": false,
+    "is_active": true,
+    "quarantine": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "quarantine/usage_events/",
+      "table": "quarantine_usage_events"
+    },
+    "repartition_by_partition": true,
+    "replaces_job": "acmeplus-silver-usage",
+    "resolve_choice": [
+      [
+        "event_ts",
+        "cast:string"
+      ]
+    ],
+    "select_sql": "SELECT s.*,\n       CASE\n         WHEN user_id IS NULL        THEN 'null_user'\n         WHEN user_id LIKE 'TEST%'   THEN 'test_user'\n         WHEN event_time IS NULL     THEN 'bad_time'\n         ELSE 'ok'\n       END AS check_result\nFROM (SELECT *,\n             CASE WHEN event_ts RLIKE '^[0-9]+$'\n                  THEN to_timestamp(from_unixtime(CAST(event_ts AS long) / 1000))\n                  ELSE to_timestamp(event_ts, \"yyyy-MM-dd'T'HH:mm:ss'Z'\") END AS event_time\n      FROM src) s",
+    "silver": {
+      "database": "acmeplus_silver_{stage}",
+      "partition_by": [
+        "dt"
+      ],
+      "path": "silver/usage_events/",
+      "table": "usage_events"
+    },
+    "source": {
+      "database": "acmeplus_bronze_{stage}",
+      "format": "json",
+      "format_options": {},
+      "table": "usage_events"
+    },
+    "updated_at": "2026-11-19T15:54:14Z",
+    "workers": 4
+  }
+]

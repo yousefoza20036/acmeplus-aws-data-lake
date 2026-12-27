@@ -1,0 +1,308 @@
+table kpi_revenue_monthly
+	lineageTag: 4485fb74-9dd9-5dc7-8508-b6831ddf6786
+
+	measure TTV = SUM ( kpi_revenue_monthly[ttv_reported] )
+		formatString: #,0.00
+		lineageTag: 14ce28a3-509b-5024-831c-88f0360a48a3
+
+	measure 'End user price' = SUM ( kpi_revenue_monthly[end_user_price] )
+		formatString: #,0.00
+		lineageTag: f6cdd870-5a21-529f-9ab6-eae641142213
+
+	measure 'Refunded amount' = SUM ( kpi_revenue_monthly[refunds] )
+		formatString: #,0.00
+		lineageTag: cec52a9b-1aaa-534e-9915-9b2a84280bd2
+
+	measure VAT = SUM ( kpi_revenue_monthly[vat_amount] )
+		formatString: #,0.00
+		lineageTag: 66fa91b2-7e8d-51e4-b06c-4df5f66ad294
+
+	measure 'Gross revenue' = SUM ( kpi_revenue_monthly[gross_revenue] )
+		formatString: #,0.00
+		lineageTag: cafa5aa5-b112-5df9-bd06-4c2022164ac2
+
+	measure 'Partner payout' = SUM ( kpi_revenue_monthly[partner_payout] )
+		formatString: #,0.00
+		lineageTag: 772d864c-d1fc-54ab-b27c-4d49bf19f12f
+
+	measure 'Platform revenue' = SUM ( kpi_revenue_monthly[platform_revenue] )
+		formatString: #,0.00
+		lineageTag: 781b68f5-8164-5e56-9fee-f479b1511afb
+
+	measure 'Merchant payout' = SUM ( kpi_revenue_monthly[merchant_payout] )
+		formatString: #,0.00
+		lineageTag: 9e387c57-d281-5ae5-991f-151c279e1606
+
+	measure 'Platform keeps' = SUM ( kpi_revenue_monthly[platform_keeps] )
+		formatString: #,0.00
+		lineageTag: 16011993-9407-5fae-904a-d941de155165
+
+	measure 'Keep share' = DIVIDE ( [Platform keeps], [TTV] )
+		formatString: 0.0%
+		lineageTag: 8590336e-2157-53b8-b16a-18b28893a3fc
+
+	measure 'Commission partner services' = SUM ( kpi_revenue_monthly[commission_partner_services] )
+		formatString: #,0.00
+		lineageTag: 41c83026-5f41-5d5d-924f-4c130ff82b6d
+
+	measure 'Processing fees' = SUM ( kpi_revenue_monthly[processing_fees] )
+		formatString: #,0.00
+		lineageTag: 6857a8b2-24e7-5ffd-8fa8-9fd587bf28af
+
+	measure 'Revenue at risk' = SUM ( kpi_revenue_monthly[revenue_at_risk] )
+		formatString: #,0.00
+		lineageTag: c70dac86-fb6b-5d4e-b493-6a50e251f7d3
+
+	measure 'Successful transactions' = SUM ( kpi_revenue_monthly[successful_transactions] )
+		formatString: #,0
+		lineageTag: c9c69ce4-2de3-5b01-ab11-5ee8527fa387
+
+	measure 'Failed transactions' = SUM ( kpi_revenue_monthly[failed_transactions] )
+		formatString: #,0
+		lineageTag: 32765e7c-dbb6-5672-9531-a2f936d340c5
+
+	measure 'Refund transactions' = SUM ( kpi_revenue_monthly[refund_transactions] )
+		formatString: #,0
+		lineageTag: 74d1f66a-4d37-5a06-9e98-b7685b69e40c
+
+	measure 'Success rate' = DIVIDE ( [Successful transactions], [Successful transactions] + [Failed transactions] )
+		formatString: 0.00%
+		lineageTag: 3e87f6ff-3405-5f2a-93bd-499565b11e54
+
+	measure 'Refund rate' = DIVIDE ( [Refund transactions], [Successful transactions] )
+		formatString: 0.00%
+		lineageTag: b7462e65-57b3-542e-8d5e-139a1b729aff
+
+	measure 'ARPU per month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN AVERAGEX ( FILTER ( kpi_revenue_monthly, EOMONTH ( kpi_revenue_monthly[month_start], 0 ) <= lastDay ), kpi_revenue_monthly[arpu_ttv] )
+		formatString: #,0.00
+		lineageTag: e1eb62d9-e5dc-5ee3-962a-623662d63df8
+
+	measure 'ARPPU per month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN AVERAGEX ( FILTER ( kpi_revenue_monthly, EOMONTH ( kpi_revenue_monthly[month_start], 0 ) <= lastDay ), kpi_revenue_monthly[arppu_ttv] )
+		formatString: #,0.00
+		lineageTag: 2515b6d9-4808-5a8e-90f5-c0a0981a8a56
+
+	measure ARPT = DIVIDE ( [TTV], [Successful transactions] )
+		formatString: #,0.00
+		lineageTag: 235a4e26-db0f-58d8-ab0a-0cdf173cc3dc
+
+	measure 'Paying base last full month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) VAR m = CALCULATE ( MAX ( kpi_revenue_monthly[month_start] ), FILTER ( ALL ( kpi_revenue_monthly[month_start] ), EOMONTH ( kpi_revenue_monthly[month_start], 0 ) <= lastDay ) ) RETURN CALCULATE ( SUM ( kpi_revenue_monthly[paying_subscription_base] ), kpi_revenue_monthly[month_start] = m )
+		formatString: #,0
+		lineageTag: e707d313-65fb-574a-9fd7-ec873b6f5385
+
+	measure 'Paying base this month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN CALCULATE ( SUM ( kpi_revenue_monthly[paying_subscription_base] ), kpi_revenue_monthly[month_start] = EOMONTH ( lastDay, -1 ) + 1 )
+		formatString: #,0
+		lineageTag: c2b42710-fd1a-5bfc-ab60-56a2149da6a9
+
+	measure 'Label paying base this month' = VAR n = [Days this month so far] RETURN "Paying users, this month so far (" & FORMAT ( n, "0" ) & IF ( n = 1, " day)", " days)" )
+		lineageTag: 7bf7c265-73ed-56e7-8bbf-c07d60483441
+
+	measure 'Months with data' = COUNTROWS ( kpi_revenue_monthly )
+		formatString: 0
+		lineageTag: 9a4dc7f6-7086-52a4-a661-eb80a5def2a7
+
+	measure 'Subtitle month' = FORMAT ( COUNTROWS ( kpi_revenue_monthly ), "0" ) & " months (" & FORMAT ( MIN ( kpi_revenue_monthly[month_start] ), "mmm yyyy" ) & " – " & FORMAT ( MAX ( kpi_revenue_monthly[month_start] ), "mmm yyyy" ) & ") · the last month is partial"
+		lineageTag: aa2620ab-a78c-5c7d-956f-6cad40c60bdb
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: dde704b2-e0ef-502e-8018-a9ab858395a9
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: 90175e2e-d8e2-57a9-845f-9773325d6d76
+		summarizeBy: none
+		sourceColumn: month
+
+	column end_user_price
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 410759c7-3b95-5128-a164-0f798d573238
+		summarizeBy: sum
+		sourceColumn: end_user_price
+
+	column refunds
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 0ef05e6b-abf0-55ad-9aef-30f9255a6581
+		summarizeBy: sum
+		sourceColumn: refunds
+
+	column ttv_reported
+		dataType: double
+		formatString: #,0.00
+		lineageTag: ffc134c4-a605-5fa8-abce-276b353a9993
+		summarizeBy: sum
+		sourceColumn: ttv_reported
+
+	column vat_amount
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 36f7be98-fc40-57a8-a376-e82666249d58
+		summarizeBy: sum
+		sourceColumn: vat_amount
+
+	column gross_revenue
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 25715d8b-1fa7-5a5c-b45d-031561efc738
+		summarizeBy: sum
+		sourceColumn: gross_revenue
+
+	column partner_payout
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b1931fb9-b1ad-5d09-865c-3b689cf84362
+		summarizeBy: sum
+		sourceColumn: partner_payout
+
+	column platform_revenue
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 6d3eddc6-2f58-5990-a289-6d094f34c83b
+		summarizeBy: sum
+		sourceColumn: platform_revenue
+
+	column merchant_payout
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b9fbe7f1-9ad9-5bee-a2e4-11500a097b86
+		summarizeBy: sum
+		sourceColumn: merchant_payout
+
+	column platform_keeps
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 2d9b7cba-fe5d-5521-8e63-35fa12b3c20e
+		summarizeBy: sum
+		sourceColumn: platform_keeps
+
+	column commission_partner_services
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b3a84f7a-d7d9-5777-8126-ff828cca9436
+		summarizeBy: sum
+		sourceColumn: commission_partner_services
+
+	column processing_fees
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b1d211b5-238b-5f63-b162-10d088903948
+		summarizeBy: sum
+		sourceColumn: processing_fees
+
+	column revenue_at_risk
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 7bd7ce0e-08ca-5e19-b51b-7e88b92d2341
+		summarizeBy: sum
+		sourceColumn: revenue_at_risk
+
+	column successful_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 39e0c22b-c7dd-561d-887a-98e33b3f7bef
+		summarizeBy: sum
+		sourceColumn: successful_transactions
+
+	column failed_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 3bf14621-c3a3-59b4-a5ce-b3083a45a39f
+		summarizeBy: sum
+		sourceColumn: failed_transactions
+
+	column refund_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: aa18debc-91fd-5db4-b240-ef0eface4ba2
+		summarizeBy: sum
+		sourceColumn: refund_transactions
+
+	column paying_subscription_base
+		dataType: int64
+		formatString: #,0
+		lineageTag: f44e8b57-a4f8-542c-8cea-2fc4796ccd71
+		summarizeBy: sum
+		sourceColumn: paying_subscription_base
+
+	column avg_subscription_base
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 92e88793-9039-57db-9a1a-d620b753c405
+		summarizeBy: sum
+		sourceColumn: avg_subscription_base
+
+	column success_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 54924edd-405f-5678-9a79-fc4cac91820a
+		summarizeBy: none
+		sourceColumn: success_rate
+
+	column failure_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 8435379b-ad2a-5fb9-9208-5dd1892153e6
+		summarizeBy: none
+		sourceColumn: failure_rate
+
+	column refund_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 5689ec98-db8f-5dea-917f-97d0c9c01cec
+		summarizeBy: none
+		sourceColumn: refund_rate
+
+	column arppu_ttv
+		dataType: double
+		formatString: #,0.00
+		lineageTag: dcf4c84e-b403-5ca0-9ef1-94cf611c385e
+		summarizeBy: sum
+		sourceColumn: arppu_ttv
+
+	column arpu_ttv
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 7a7d92f7-e585-528a-9033-1a6287719bf3
+		summarizeBy: sum
+		sourceColumn: arpu_ttv
+
+	column arpt_ttv
+		dataType: double
+		formatString: #,0.00
+		lineageTag: af4d8460-6317-5de9-ad59-4b6e24edfe5c
+		summarizeBy: sum
+		sourceColumn: arpt_ttv
+
+	column keep_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: d5fc1090-ed88-51ae-b7fa-6a13767f292a
+		summarizeBy: none
+		sourceColumn: keep_share
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 96edd115-8c66-5452-8bd5-6fcfb605a206
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition kpi_revenue_monthly = m
+		mode: import
+		source =
+				let
+				    kpi_revenue_monthly_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, date(concat(CAST(v.year AS varchar), '-', lpad(CAST(v.month AS varchar), 2, '0'), '-01')) AS month_start FROM acmeplus_kpi_dev.kpi_revenue_monthly v")
+				in
+				    kpi_revenue_monthly_view
+
+	annotation PBI_NavigationStepName = kpi_revenue_monthly_view
+
+	annotation PBI_ResultType = Table
+

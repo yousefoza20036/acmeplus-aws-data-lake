@@ -1,0 +1,14 @@
+# Web dashboard (Streamlit + DuckDB). Exact versions = the same result on every PC and in CI.
+# Install:  py -m venv dashboard\.venv  then  dashboard\.venv\Scripts\python.exe -m pip install -r dashboard\requirements.txt
+streamlit==1.67.0      # the web app
+plotly==7.2.0          # interactive charts
+duckdb==2.0.1          # fast local SQL over the Parquet files
+pandas==3.1.2          # tables in memory
+numpy==2.5.5           # numbers for the demo-data generator (also used by pandas)
+pyarrow==26.0.1        # Parquet read/write
+boto3==1.44.16         # AWS SDK (profile login, read-only)
+PyAthena==4.4.0        # Athena SELECTs -> pandas (only used by "Refresh data from Athena")
+pytest==9.2.0          # tests (dashboard/tests)
+# Extras, explained:
+PyYAML==6.0.4          # reads dashboard/semantic.yaml (labels, formats, which client)
+openpyxl==3.1.5        # Excel (.xlsx) download in the Explorer page

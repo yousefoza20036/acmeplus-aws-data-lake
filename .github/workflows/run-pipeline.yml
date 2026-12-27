@@ -1,0 +1,128 @@
+# Run the dev pipeline (dl-pipeline-dev) from GitHub, optionally after generating fake test days. By hand only:
+#   gh workflow run run-pipeline.yml                          process what is pending now
+#   gh workflow run run-pipeline.yml -f generate_days=30      30 new days (after the checkpoint day), then process them
+# Uses its own role acmeplus-github-run-dev (cdk/lib/pipeline-stack.ts, part D): start + watch the pipeline, upload
+# test data. It can't deploy or change anything else.
+name: run-pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      generate_days:
+        description: "Days of fake test data to generate first (0 = none; acmeplus only)"
+        type: number
+        default: 0
+      first_day:
+        description: "First day to generate (empty = checkpoint day + 1)"
+        type: string
+        default: ""
+      client:
+        description: "Client to run the pipeline for"
+        type: string
+        default: acmeplus
+
+permissions:
+  id-token: write        # OIDC token for AWS
+  contents: read
+
+concurrency:
+  group: pipeline-dev
+  cancel-in-progress: false   # never cancel a run that is uploading data or watching the pipeline
+
+env:
+  CLIENT: ${{ inputs.client }}
+  GENERATE_DAYS: ${{ inputs.generate_days }}
+  FIRST_DAY: ${{ inputs.first_day }}
+  BUCKET: acmeplus-lake-oza-2026-dev
+  STATE_MACHINE: dl-pipeline-dev
+  RUN_ROLE: acmeplus-github-run-dev
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: dev          # the role trusts only this environment (only the main branch may use it)
+    timeout-minutes: 175      # the AWS login lasts 3 h
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Before any AWS call: client name, number of days, generate_days only for acmeplus
+      - name: Check inputs
+        run: python3 .github/scripts/run_pipeline.py check
+
+      # Same account as the deploy role: only the role name differs (no account ID in the repo)
+      - name: Role ARN
+        id: role
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ]; then echo "::error::Repository variable AWS_ROLE_ARN is empty"; exit 1; fi
+          echo "arn=${AWS_ROLE_ARN%:role/*}:role/${RUN_ROLE}" >> "$GITHUB_OUTPUT"
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ steps.role.outputs.arn }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gh-run-pipeline-${{ github.run_id }}
+          role-duration-seconds: 10800
+
+      # The generator remembers its last day in s3://BUCKET/pipeline/generator/state.pkl. It is copied to the place
+      # the generator reads first, so the days chosen here and the generator's start agree.
+      - name: Choose the days
+        id: days
+        if: inputs.generate_days > 0
+        run: |
+          mkdir -p ~/.acmeplus_checkpoint
+          if aws s3 cp "s3://${BUCKET}/pipeline/generator/state.pkl" ~/.acmeplus_checkpoint/state.pkl --only-show-errors; then
+            echo "checkpoint copied from S3"
+          else
+            echo "no checkpoint in S3 (first run): the generator replays from day 1"
+            rm -f ~/.acmeplus_checkpoint/state.pkl
+          fi
+          python3 .github/scripts/run_pipeline.py days ~/.acmeplus_checkpoint/state.pkl   # writes first= / last=
+
+      - name: Generate test data into landing/
+        if: steps.days.outputs.first != ''
+        env:
+          FIRST: ${{ steps.days.outputs.first }}
+          LAST: ${{ steps.days.outputs.last }}
+        run: |
+          python3 generate_acmeplus_v1_5.py --bucket "$BUCKET" --s3-prefix landing --add-days "${FIRST}-${LAST}"
+          echo "waiting 60 s for the gatekeeper ..."
+          sleep 60
+
+      - name: Start the pipeline
+        id: start
+        run: |
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          SM="arn:aws:states:${AWS_REGION}:${ACCOUNT}:stateMachine:${STATE_MACHINE}"
+          INPUT=$(jq -nc --arg c "$CLIENT" '{client: $c}')
+          ARN=$(aws stepfunctions start-execution --state-machine-arn "$SM" \
+                  --name "gh-${{ github.run_id }}-${{ github.run_attempt }}" --input "$INPUT" \
+                  --query executionArn --output text)
+          echo "arn=$ARN" >> "$GITHUB_OUTPUT"
+          echo "pipeline started with input $INPUT"
+
+      - name: Wait for the result
+        if: steps.start.outputs.arn != ''
+        env:
+          ARN: ${{ steps.start.outputs.arn }}
+        run: |
+          while [ "$(aws stepfunctions describe-execution --execution-arn "$ARN" --query status --output text)" = "RUNNING" ]; do
+            echo "$(date -u +%H:%M) still running ..."
+            sleep 60
+          done
+          aws stepfunctions describe-execution --execution-arn "$ARN" --output json > "$RUNNER_TEMP/execution.json"
+
+      # Job summary (days, run name, status, how it ended, duration). Fails the job unless the run SUCCEEDED and
+      # was not paused by the circuit breaker.
+      - name: Result
+        if: always() && steps.role.outcome == 'success'
+        env:
+          FIRST: ${{ steps.days.outputs.first }}
+          LAST: ${{ steps.days.outputs.last }}
+          EXECUTION_ARN: ${{ steps.start.outputs.arn }}
+        run: python3 .github/scripts/run_pipeline.py result "$RUNNER_TEMP/execution.json"

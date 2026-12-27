@@ -1,0 +1,74 @@
+{
+  "name": "AcmePlusTheme",
+  "dataColors": [
+    "#1E5BB8",
+    "#6FA3E0",
+    "#0FA3C4",
+    "#6A4FD8",
+    "#1DBF8A",
+    "#0B3D91",
+    "#4F7FD0",
+    "#7CC8DD",
+    "#9C8BE6",
+    "#76D9B5"
+  ],
+  "background": "#FFFFFF",
+  "foreground": "#101826",
+  "tableAccent": "#1E5BB8",
+  "good": "#1E5BB8",
+  "bad": "#E8553D",
+  "neutral": "#C9C4B8",
+  "textClasses": {
+    "title": {
+      "fontFace": "Segoe UI Bold",
+      "fontSize": 12,
+      "color": "#101826"
+    },
+    "header": {
+      "fontFace": "Segoe UI Bold",
+      "fontSize": 12,
+      "color": "#101826"
+    },
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 9,
+      "color": "#566070"
+    },
+    "callout": {
+      "fontFace": "Segoe UI Bold",
+      "fontSize": 22,
+      "color": "#101826"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "show": false
+          }
+        ],
+        "border": [
+          {
+            "show": false
+          }
+        ],
+        "dropShadow": [
+          {
+            "show": false
+          }
+        ],
+        "title": [
+          {
+            "fontColor": {
+              "solid": {
+                "color": "#101826"
+              }
+            },
+            "bold": true
+          }
+        ]
+      }
+    }
+  }
+}

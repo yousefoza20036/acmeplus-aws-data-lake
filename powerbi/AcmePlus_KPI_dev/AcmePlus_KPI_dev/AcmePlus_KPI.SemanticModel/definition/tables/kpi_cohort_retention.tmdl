@@ -1,0 +1,67 @@
+table kpi_cohort_retention
+	lineageTag: d9901fb0-7a71-561c-a591-063355de0e86
+
+	measure 'Retention 30 d' = DIVIDE ( SUM ( kpi_cohort_retention[retained_30d] ), SUM ( kpi_cohort_retention[eligible_30d] ) )
+		formatString: 0.0%
+		lineageTag: 2da0ff25-f885-5691-8d0e-bb22a8ae4575
+
+	measure 'Retention 60 d' = DIVIDE ( SUM ( kpi_cohort_retention[retained_60d] ), SUM ( kpi_cohort_retention[eligible_60d] ) )
+		formatString: 0.0%
+		lineageTag: 06c67c29-8e8c-5fa0-9372-abba65bafa4f
+
+	column cohort_month
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: ba1a749e-8150-5281-ae9e-6f399c71fbf3
+		summarizeBy: none
+		sourceColumn: cohort_month
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column cohort_size
+		dataType: int64
+		formatString: #,0
+		lineageTag: f18c0bb1-9884-55fe-8835-2ded13f8d2b8
+		summarizeBy: sum
+		sourceColumn: cohort_size
+
+	column eligible_30d
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1100c0d6-f9d1-5a80-9cd5-c7224f9597ec
+		summarizeBy: sum
+		sourceColumn: eligible_30d
+
+	column retained_30d
+		dataType: int64
+		formatString: #,0
+		lineageTag: 777eda06-7953-5164-85b1-14e6caf82e03
+		summarizeBy: sum
+		sourceColumn: retained_30d
+
+	column eligible_60d
+		dataType: int64
+		formatString: #,0
+		lineageTag: ada4a83e-37af-5709-838e-48d2b032c81b
+		summarizeBy: sum
+		sourceColumn: eligible_60d
+
+	column retained_60d
+		dataType: int64
+		formatString: #,0
+		lineageTag: 177f01b2-ce06-5958-8a24-d492d4b0bc6b
+		summarizeBy: sum
+		sourceColumn: retained_60d
+
+	partition kpi_cohort_retention = m
+		mode: import
+		source =
+				let
+				    kpi_cohort_retention_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_cohort_retention")
+				in
+				    kpi_cohort_retention_view
+
+	annotation PBI_NavigationStepName = kpi_cohort_retention_view
+
+	annotation PBI_ResultType = Table
+

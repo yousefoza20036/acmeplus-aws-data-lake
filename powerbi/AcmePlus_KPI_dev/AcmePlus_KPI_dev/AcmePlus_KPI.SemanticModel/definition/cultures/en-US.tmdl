@@ -1,0 +1,461 @@
+cultureInfo en-US
+
+	linguisticMetadata =
+			{
+			  "Version": "2.0.0",
+			  "Language": "en-US",
+			  "Entities": {
+			    "notes.line": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "Notes",
+			          "ConceptualProperty": "line"
+			        }
+			      },
+			      "State": "Generated"
+			    },
+			    "kpi_margin_by_plan_method.plan_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_margin_by_plan_method",
+			          "ConceptualProperty": "plan_name"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Plan": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_margin_by_plan_method.method": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_margin_by_plan_method",
+			          "ConceptualProperty": "method"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Method": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_revenue_breakdown_monthly.keeps_breakdown": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_revenue_breakdown_monthly",
+			          "ConceptualProperty": "Keeps (breakdown)"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Platform keeps": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_revenue_breakdown_monthly.ttv_breakdown": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_revenue_breakdown_monthly",
+			          "ConceptualProperty": "TTV (breakdown)"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "TTV": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_revenue_breakdown_monthly.failure_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_revenue_breakdown_monthly",
+			          "ConceptualProperty": "Failure rate"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Failure rate": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_subscriptions_monthly.month_start": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_subscriptions_monthly",
+			          "ConceptualProperty": "month_start"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Month": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_cohort_retention.cohort_month": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_cohort_retention",
+			          "ConceptualProperty": "cohort_month"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Cohort": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_cohort_retention.retention_30_d": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_cohort_retention",
+			          "ConceptualProperty": "Retention 30 d"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Retained 30 d": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_cohort_retention.retention_60_d": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_cohort_retention",
+			          "ConceptualProperty": "Retention 60 d"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Retained 60 d": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_promo_performance.promo_code": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_promo_performance",
+			          "ConceptualProperty": "promo_code"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Code": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_payments_time.payment_attempts": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_payments_time",
+			          "ConceptualProperty": "Payment attempts"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Attempts": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_payments_time.success_rate_time": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_payments_time",
+			          "ConceptualProperty": "Success rate (time)"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Success rate": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_payments_time.overall_success_rate": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_payments_time",
+			          "ConceptualProperty": "Overall success rate"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Overall": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_data_quality.check_group": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_data_quality",
+			          "ConceptualProperty": "check_group"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Group": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_data_quality.check_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_data_quality",
+			          "ConceptualProperty": "check_name"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Check": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.kpi_group": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "kpi_group"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Group": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.kpi_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "kpi_name"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "KPI": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.definition": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "definition"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Meaning": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.formula": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "formula"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Formula": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.kpi_type": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "kpi_type"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Type": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    },
+			    "kpi_dictionary.view_name": {
+			      "Definition": {
+			        "Binding": {
+			          "ConceptualEntity": "kpi_dictionary",
+			          "ConceptualProperty": "view_name"
+			        }
+			      },
+			      "State": "Generated",
+			      "Terms": [
+			        {
+			          "Athena view": {
+			            "State": "Suggested",
+			            "Source": {
+			              "Type": "External",
+			              "Agent": "PowerBI.VisualColumnRename"
+			            },
+			            "Weight": 0.9
+			          }
+			        }
+			      ]
+			    }
+			  }
+			}
+		contentType: json
+

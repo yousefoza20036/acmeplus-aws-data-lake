@@ -1,0 +1,58 @@
+[
+  {
+    "all_columns": [
+      "event_id",
+      "event_type",
+      "event_time",
+      "amount"
+    ],
+    "client": "acmeplus",
+    "flag_id": "subscription_unknown_plan",
+    "flag_reason": "subscription event plan unknown",
+    "is_active": true,
+    "key_columns": [
+      "event_id"
+    ],
+    "select_query": "SELECT event_id, event_type, event_time, amount FROM acmeplus_gold_{stage}.fact_subscription_event WHERE flag_unknown_plan = 1",
+    "target_table": "acmeplus_dq_{stage}.dq_flagged_subscription_events",
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "all_columns": [
+      "payment_id",
+      "event_id",
+      "amount",
+      "paid_at",
+      "failed_payment_id"
+    ],
+    "client": "acmeplus",
+    "flag_id": "payment_unknown_plan",
+    "flag_reason": "payment plan not found (plan_key = -1)",
+    "is_active": true,
+    "key_columns": [
+      "payment_id"
+    ],
+    "select_query": "SELECT payment_id, event_id, amount, paid_at, CAST(NULL AS varchar) AS failed_payment_id FROM acmeplus_gold_{stage}.fact_payment WHERE plan_key = -1",
+    "target_table": "acmeplus_dq_{stage}.dq_flagged_payments",
+    "updated_at": "2026-11-19T15:54:14Z"
+  },
+  {
+    "all_columns": [
+      "payment_id",
+      "event_id",
+      "amount",
+      "paid_at",
+      "failed_payment_id"
+    ],
+    "client": "acmeplus",
+    "flag_id": "refund_of_failed_payment",
+    "flag_reason": "refund points to a FAILED payment",
+    "is_active": true,
+    "key_columns": [
+      "payment_id"
+    ],
+    "select_query": "SELECT r.payment_id, r.event_id, r.amount, r.paid_at, o.payment_id AS failed_payment_id\nFROM acmeplus_gold_{stage}.fact_payment r JOIN acmeplus_gold_{stage}.fact_payment o ON o.event_id = r.event_id AND o.status = 'FAILED'\nWHERE r.status = 'REFUNDED'",
+    "target_table": "acmeplus_dq_{stage}.dq_flagged_payments",
+    "updated_at": "2026-11-19T15:54:14Z"
+  }
+]

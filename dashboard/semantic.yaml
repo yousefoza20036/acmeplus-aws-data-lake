@@ -1,0 +1,146 @@
+# Dashboard semantic layer. Optional: without this file every column still works
+# (text/date = dimension, numbers = measure summed, *_rate / *_share / *_pct = percent averaged).
+#
+# A second client (e.g. Orca Plus, same pipeline code) needs NO code change:
+#   set the environment variable DASHBOARD_CLIENT=orcaplus   (every name below uses {client})
+#   or point DASHBOARD_SEMANTIC to a copy of this file with other labels.
+# Never put keys, account IDs, e-mails or webhooks here.
+
+client: acmeplus
+title: "Acme Plus"
+stage: dev
+currency: USD          # display only; amounts are already in this currency
+
+aws:
+  profile_env: ACMEPLUS_AWS_PROFILE    # env var that names the AWS profile
+  default_profile: acmeplus-readonly   # used when the env var is not set
+  region: eu-north-1
+  workgroup: "{client}-{stage}"
+
+# The ONLY databases the dashboard may read (every Athena query is checked against this list)
+databases:
+  kpi: "{client}_kpi_{stage}"
+  gold: "{client}_gold_{stage}"
+  dq: "{client}_dq_{stage}"
+
+# Sidebar "Data quality" toggles -> the flag column they use (a dataset without the column is not affected)
+dq_flags:
+  flagged: is_dq_flagged          # rows listed in <dq_db>.dq_flagged_*
+  unknown_plan: is_unknown_plan   # plan_key = -1
+  inferred_plan: plan_inferred    # plan guessed from the price / previous event
+  test: is_test_user              # TEST users (kept out unless "include test users" is on)
+
+filters:
+  # Top filter bar: one popover per group, in this order (a column's group is set below with "group:").
+  # A filterable column without a group lands in "Other". "Data quality" and "Numbers" are built in.
+  groups: [Customer, Payment, Product & usage, Marketing, Other]
+  order: [country, plan_name, billing_cycle, business_line, from_plan, to_plan, method, partner_type, status,
+          payment_status, currency, event_type, device, app_version, watch_bucket, promo_code, channel, reason]
+  hide: [period_type, day_of_week, check_id, check_name, dimension, severity, table_name, threshold,
+         pipeline_run_id, error, sample, dq_flag_reason, payment_id, event_id, failed_payment_id,
+         kpi_group, kpi_name, definition, formula, kpi_type, view_name]
+  ranges: [hour_utc, months_since]      # numeric range sliders
+  max_values: 300                       # a text column with more distinct values is not offered as a filter
+
+columns:
+  # --- dimensions
+  date: {label: Date}
+  country: {label: Country, group: Customer}
+  plan_name: {label: Plan, group: Customer}
+  billing_cycle: {label: Billing cycle, group: Customer}
+  business_line: {label: Business line, group: Customer}
+  from_plan: {label: From plan, group: Customer}
+  to_plan: {label: To plan, group: Customer}
+  method: {label: Payment method, group: Payment}
+  partner_type: {label: Partner type, group: Payment}
+  status: {label: Payment status, group: Payment}
+  payment_status: {label: First payment status, group: Payment}
+  currency: {label: Currency, group: Payment}
+  event_type: {label: Event type, group: Product & usage}
+  device: {label: Device / platform, group: Product & usage}
+  app_version: {label: App version, group: Product & usage}
+  watch_bucket: {label: Monthly watch hours, group: Product & usage}
+  promo_code: {label: Promo code, group: Marketing}
+  channel: {label: Channel, group: Marketing}
+  reason: {label: Cancel reason, group: Marketing}
+  hour_utc: {label: Hour (UTC), role: dimension, format: int}
+  months_since: {label: Periods since sign-up (30 d), role: dimension, format: int}
+  cohort_month: {label: Cohort month}
+  day_of_week: {label: Weekday}
+  year: {role: dimension, format: int}
+  month: {role: dimension, format: int}
+  date_key: {role: dimension, format: int}
+  is_dq_flagged: {label: DQ flagged, role: dimension}
+  is_unknown_plan: {label: Unknown plan, role: dimension}
+  is_test_user: {label: Test user, role: dimension}
+  plan_inferred: {label: Plan inferred, role: dimension}
+  is_never_activated: {label: Never activated, role: dimension}
+  # --- money (sum)
+  ttv: {label: TTV reported, format: currency}
+  ttv_reported: {label: TTV reported, format: currency}
+  end_user_price: {label: End user price, format: currency}
+  refunds: {label: Refunds, format: currency}
+  vat_amount: {label: VAT, format: currency}
+  gross_revenue: {label: Gross revenue, format: currency}
+  partner_payout: {label: Partner payout, format: currency}
+  platform_revenue: {label: Platform revenue, format: currency}
+  merchant_payout: {label: Merchant payout, format: currency}
+  platform_keeps: {label: Net revenue (platform keeps), format: currency}
+  processing_fees: {label: Processing fees, format: currency}
+  revenue_at_risk: {label: Revenue at risk, format: currency}
+  commission_partner_services: {label: Commission (partner services), format: currency}
+  amount: {label: Amount, format: currency}
+  mrr: {label: MRR, format: currency, agg: last}
+  arr: {label: ARR, format: currency, agg: last}
+  mrr_delta: {label: MRR change, format: currency}
+  expansion_mrr: {label: Expansion MRR, format: currency}
+  contraction_mrr: {label: Contraction MRR, format: currency}
+  net_change_mrr: {label: Net MRR change, format: currency}
+  arppu_ttv: {label: ARPPU, format: currency, agg: avg}
+  arpu_ttv: {label: ARPU, format: currency, agg: avg}
+  arpt_ttv: {label: ARPT, format: currency, agg: avg}
+  avg_payment: {label: Average payment, format: currency, agg: avg}
+  median_payment: {label: Median payment, format: currency, agg: avg}
+  clv_estimate: {label: CLV estimate, format: currency, agg: avg}
+  arpu_month: {label: ARPU per month, format: currency, agg: avg}
+  # --- counts (sum)
+  transactions: {label: Transactions, format: int}
+  successful_transactions: {label: Successful payments, format: int}
+  failed_transactions: {label: Failed payments, format: int}
+  refund_transactions: {label: Refunds (count), format: int}
+  events: {label: Events, format: int}
+  acquisitions_attempted: {label: Acquisitions (attempted), format: int}
+  billable_acquisitions: {label: New subscribers (billable), format: int}
+  never_activated: {label: Never activated, format: int}
+  acquisitions_with_promo: {label: Acquisitions with promo, format: int}
+  renewals_due: {label: Renewals due, format: int}
+  renewals_paid: {label: Renewals paid, format: int}
+  churn: {label: Churned, format: int}
+  voluntary_churn: {label: Voluntary churn, format: int}
+  involuntary_churn: {label: Involuntary churn, format: int}
+  upgrades: {label: Upgrades, format: int}
+  downgrades: {label: Downgrades, format: int}
+  changes: {label: Plan changes, format: int}
+  active_subscriptions: {label: Active subscriptions, format: int, agg: last}
+  active_base: {label: Active base, format: int, agg: last}
+  dau: {label: DAU, format: int, agg: avg}
+  active_users: {label: Active users, format: int, agg: avg}
+  users: {label: Users, format: int}
+  plays: {label: Plays, format: int}
+  watch_hours: {label: Watch hours, format: float}
+  cohort_size: {label: Cohort size, format: int}
+  eligible: {label: Eligible, format: int}
+  retained: {label: Retained, format: int}
+  result_value: {label: Rows found, format: int}
+  duration_ms: {label: Duration (ms), format: int, agg: avg}
+  # --- ratios (rebuilt on the pages from their parts; here only for the Explorer)
+  success_rate: {label: Success rate, format: percent, agg: avg}
+  failure_rate: {label: Failure rate, format: percent, agg: avg}
+  refund_rate: {label: Refund rate, format: percent, agg: avg}
+  keep_share: {label: Keep share, format: percent, agg: avg}
+  churn_rate: {label: Churn rate, format: percent, agg: avg}
+  stickiness_dau_mau: {label: Stickiness (DAU/MAU), format: percent, agg: avg}
+  dormant_share: {label: Dormant share, format: percent, agg: avg}
+  billable_rate: {label: Billable rate, format: percent, agg: avg}
+  churned_share: {label: Churned share, format: percent, agg: avg}
+  events_share: {label: Share of events, format: percent, agg: avg}

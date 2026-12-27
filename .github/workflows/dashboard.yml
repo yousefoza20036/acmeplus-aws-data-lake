@@ -1,0 +1,181 @@
+# Open / close the hosted web dashboard (stack AcmePlus-dev-Dashboard, see dashboard/docs/hosting_plan.md).
+#   open   gh workflow run dashboard.yml -f action=open -f access=ip
+#   close  gh workflow run dashboard.yml -f action=close
+# Closed every day at 18:00 UTC (20:00 Cairo in winter, 21:00 in summer) unless the variable DASHBOARD_KEEP_OPEN = "true".
+# Only this stack is touched (named explicitly + --exclusively): never the Stateful / Pipeline stacks.
+# HTTPS through CloudFront by default; the repo variable DASHBOARD_HTTPS = "false" switches back to plain http (v1).
+name: dashboard
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: open or close the hosted dashboard
+        type: choice
+        options: [open, close]
+        required: true
+      access:
+        description: "ip = only DASHBOARD_ALLOWED_CIDRS (recommended) · public = anyone with the URL, NO login"
+        type: choice
+        options: [ip, public]
+        default: ip
+  schedule:
+    - cron: "0 18 * * *"            # auto-close
+
+permissions:
+  id-token: write        # OIDC token for AWS
+  contents: read
+
+concurrency:
+  group: dashboard-dev
+  cancel-in-progress: false         # never cancel a running CloudFormation deploy / destroy
+
+env:
+  STACK: AcmePlus-dev-Dashboard
+  ACTION: ${{ github.event_name == 'schedule' && 'close' || inputs.action }}
+  ACCESS: ${{ inputs.access || 'ip' }}
+  HTTPS: ${{ vars.DASHBOARD_HTTPS == 'false' && 'false' || 'true' }}
+  CDN_COMMENT: Acme Plus dashboard (AcmePlus-dev-Dashboard), deleted on close   # = CDN_COMMENT in dashboard-stack.ts
+
+jobs:
+  dashboard:
+    # the daily auto-close is skipped when the repo variable DASHBOARD_KEEP_OPEN is "true"
+    if: github.event_name != 'schedule' || vars.DASHBOARD_KEEP_OPEN != 'true'
+    runs-on: ubuntu-latest
+    environment: dev                # same OIDC subject + branch rule as deploy-dev.yml (main only)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate config
+        run: python3 validate_config.py
+
+      # ip mode: the allowed CIDRs come ONLY from the repo variable; never 0.0.0.0/0 here
+      - name: Access check
+        id: access
+        env:
+          CIDRS: ${{ vars.DASHBOARD_ALLOWED_CIDRS }}
+        run: |
+          if [ "$ACTION" = "close" ]; then
+            # destroy still builds the template: a documentation-only address (RFC 5737), never deployed
+            echo "cidrs=192.0.2.1/32" >> "$GITHUB_OUTPUT"; echo "access=ip" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$ACCESS" = "public" ]; then
+            echo "::warning::PUBLIC mode: anyone with the URL can see the dashboard (no login) and press Refresh (one at a time, every 30 min at most)."
+            echo "cidrs=" >> "$GITHUB_OUTPUT"; echo "access=public" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          CIDRS=$(echo "$CIDRS" | tr -d ' ')
+          if [ -z "$CIDRS" ]; then
+            echo "::error::Repository variable DASHBOARD_ALLOWED_CIDRS is empty. Set it once: gh variable set DASHBOARD_ALLOWED_CIDRS --body \"<your public IP>/32\""
+            exit 1
+          fi
+          IFS=',' read -ra LIST <<< "$CIDRS"
+          for c in "${LIST[@]}"; do
+            if ! [[ "$c" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$ ]]; then
+              echo "::error::DASHBOARD_ALLOWED_CIDRS: '$c' is not an IPv4 CIDR like 203.0.113.10/32"; exit 1
+            fi
+            if [[ "$c" == */0 ]]; then
+              echo "::error::DASHBOARD_ALLOWED_CIDRS must not contain '$c' (that is everyone). Use access=public on purpose instead."; exit 1
+            fi
+          done
+          echo "cidrs=$CIDRS" >> "$GITHUB_OUTPUT"; echo "access=ip" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+
+      - name: npm ci
+        working-directory: cdk
+        run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gh-dashboard-${{ github.run_id }}
+
+      # Read-only: is the stack there? Uses the CDK bootstrap LOOKUP role (read-only; the GitHub role may already
+      # assume every cdk-hnb659fds-* role, so no IAM change). "unknown" if that fails: then close still runs destroy.
+      - name: Is the dashboard open?
+        id: state
+        run: |
+          acct=$(aws sts get-caller-identity --query Account --output text)
+          if creds=$(aws sts assume-role --role-session-name "gh-dashboard-lookup-${{ github.run_id }}" \
+                --role-arn "arn:aws:iam::${acct}:role/cdk-hnb659fds-lookup-role-${acct}-${AWS_REGION}" \
+                --query Credentials --output json 2>/dev/null); then
+            AWS_ACCESS_KEY_ID=$(echo "$creds" | jq -r .AccessKeyId)
+            AWS_SECRET_ACCESS_KEY=$(echo "$creds" | jq -r .SecretAccessKey)
+            AWS_SESSION_TOKEN=$(echo "$creds" | jq -r .SessionToken)
+            export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+            if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then exists=true; else exists=false; fi
+          else
+            exists=unknown
+          fi
+          echo "Stack $STACK exists: $exists"
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
+      - name: Open (cdk deploy AcmePlus-dev-Dashboard)
+        if: env.ACTION == 'open'
+        working-directory: cdk
+        run: |
+          start=$(date +%s)
+          npx cdk deploy "$STACK" --exclusively --require-approval never --outputs-file out.json \
+            -c dashboard=open -c dashboardAccess="${{ steps.access.outputs.access }}" \
+            -c dashboardCidrs="${{ steps.access.outputs.cidrs }}" -c dashboardHttps="$HTTPS"
+          url=$(python3 -c "import json; print(json.load(open('out.json'))['$STACK']['DashboardUrl'])")
+          mins=$(( ($(date +%s) - start) / 60 ))
+          {
+            echo "# Dashboard is OPEN ${{ steps.state.outputs.exists == 'true' && '(it was already open: updated)' || '' }}"
+            echo
+            echo "## [$url]($url)"
+            echo
+            echo "- Access: **${{ steps.access.outputs.access }}**$( [ '${{ steps.access.outputs.access }}' = public ] && echo ' (no login: anyone with the URL)')"
+            echo "- Opened in about $mins min. The data loads at start-up (up to 15 min): a red banner means live data did not load."
+            if [ "$HTTPS" = true ]; then echo "- HTTPS through CloudFront. Old http://...elb.amazonaws.com links no longer work (the load balancer only answers CloudFront)."; else echo "- Plain **http** (DASHBOARD_HTTPS = false): traffic is not encrypted."; fi
+            echo "- Auto-close: 18:00 UTC daily (unless DASHBOARD_KEEP_OPEN = true)."
+            echo "- Close now: \`gh workflow run dashboard.yml -f action=close\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Dashboard URL: $url"
+
+      - name: Already closed
+        if: env.ACTION == 'close' && steps.state.outputs.exists == 'false'
+        run: |
+          echo "Dashboard was already closed (stack $STACK not found): nothing to do."
+          echo "Dashboard was already **closed** (stack not found): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Close (cdk destroy AcmePlus-dev-Dashboard)
+        if: env.ACTION == 'close' && steps.state.outputs.exists != 'false'
+        working-directory: cdk
+        run: |
+          # CloudFormation disables the CloudFront distribution, then deletes it and WAITS until it is gone (5-15 min)
+          npx cdk destroy "$STACK" --exclusively --force \
+            -c dashboard=open -c dashboardAccess="${{ steps.access.outputs.access }}" \
+            -c dashboardCidrs="${{ steps.access.outputs.cidrs }}" -c dashboardHttps="$HTTPS"
+          {
+            echo "# Dashboard is CLOSED"
+            echo "Nothing is running any more. Open again: \`gh workflow run dashboard.yml -f action=open -f access=ip\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Read-only (CDK lookup role): the stack AND its CloudFront distribution must really be gone before "closed"
+      - name: Verify closed
+        if: env.ACTION == 'close'
+        run: |
+          acct=$(aws sts get-caller-identity --query Account --output text)
+          creds=$(aws sts assume-role --role-session-name "gh-dashboard-verify-${{ github.run_id }}" \
+                --role-arn "arn:aws:iam::${acct}:role/cdk-hnb659fds-lookup-role-${acct}-${AWS_REGION}" \
+                --query Credentials --output json)
+          AWS_ACCESS_KEY_ID=$(echo "$creds" | jq -r .AccessKeyId)
+          AWS_SECRET_ACCESS_KEY=$(echo "$creds" | jq -r .SecretAccessKey)
+          AWS_SESSION_TOKEN=$(echo "$creds" | jq -r .SessionToken)
+          export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
+            echo "::error::stack $STACK still exists after the close"; exit 1
+          fi
+          left=$(aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='$CDN_COMMENT'].Id" --output text)
+          if [ -n "$left" ] && [ "$left" != "None" ]; then
+            echo "::error::CloudFront distribution(s) still there after the close: $left"; exit 1
+          fi
+          echo "Verified: stack and CloudFront distribution are gone."
+          echo "- Verified: no stack and no CloudFront distribution left." >> "$GITHUB_STEP_SUMMARY"

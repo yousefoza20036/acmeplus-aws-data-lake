@@ -1,0 +1,95 @@
+table kpi_engagement_monthly
+	lineageTag: e6fb7a2b-3574-559a-bbed-bc8bc432d838
+
+	measure 'MAU last full month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) VAR m = CALCULATE ( MAX ( kpi_engagement_monthly[month_start] ), FILTER ( ALL ( kpi_engagement_monthly[month_start] ), EOMONTH ( kpi_engagement_monthly[month_start], 0 ) <= lastDay ) ) RETURN CALCULATE ( SUM ( kpi_engagement_monthly[mau] ), kpi_engagement_monthly[month_start] = m )
+		formatString: #,0
+		lineageTag: f7a6c0b0-cfaf-5f08-ad08-5ae898055006
+
+	measure 'Stickiness last full month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) VAR m = CALCULATE ( MAX ( kpi_engagement_monthly[month_start] ), FILTER ( ALL ( kpi_engagement_monthly[month_start] ), EOMONTH ( kpi_engagement_monthly[month_start], 0 ) <= lastDay ) ) RETURN CALCULATE ( SUM ( kpi_engagement_monthly[stickiness_dau_mau] ), kpi_engagement_monthly[month_start] = m )
+		formatString: 0.0%
+		lineageTag: 7e311605-2870-5500-bdbf-c41c3358f428
+
+	measure 'MAU this month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN CALCULATE ( SUM ( kpi_engagement_monthly[mau] ), kpi_engagement_monthly[month_start] = EOMONTH ( lastDay, -1 ) + 1 )
+		formatString: #,0
+		lineageTag: 1a130a71-c098-54f3-8d9c-5dcdb496e901
+
+	measure 'Stickiness this month' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN CALCULATE ( SUM ( kpi_engagement_monthly[stickiness_dau_mau] ), kpi_engagement_monthly[month_start] = EOMONTH ( lastDay, -1 ) + 1 )
+		formatString: 0.0%
+		lineageTag: 47f81316-fea5-5d6b-8f63-33d57a7bf812
+
+	measure 'Label MAU this month' = VAR n = [Days this month so far] RETURN "MAU, this month so far (" & FORMAT ( n, "0" ) & IF ( n = 1, " day)", " days)" )
+		lineageTag: c891600d-4f48-51eb-ab9b-065848c283d1
+
+	measure 'Label stickiness this month' = VAR n = [Days this month so far] RETURN "Stickiness, this month so far (" & FORMAT ( n, "0" ) & IF ( n = 1, " day)", " days)" )
+		lineageTag: d6a95df2-3706-5068-8263-cc2d747299f8
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 6696bd1b-0bea-563f-9708-ae7ed5f22be9
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: 721e7f2a-f869-5948-aeae-6fabac03469b
+		summarizeBy: none
+		sourceColumn: month
+
+	column mau
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1b3f38bd-151e-5dc9-976e-60348f8a9844
+		summarizeBy: sum
+		sourceColumn: mau
+
+	column avg_dau
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 9df77f38-ac12-54bf-8186-7ac1e7848ca3
+		summarizeBy: sum
+		sourceColumn: avg_dau
+
+	column stickiness_dau_mau
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 3aeb1c9b-cde3-58d5-ac31-ba74f6b0d757
+		summarizeBy: none
+		sourceColumn: stickiness_dau_mau
+
+	column watch_hours
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 4c6affc2-399e-5d94-bf37-453696258b47
+		summarizeBy: sum
+		sourceColumn: watch_hours
+
+	column watch_hours_per_mau
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 67aa145c-0547-58d9-b382-0eebce70f00c
+		summarizeBy: sum
+		sourceColumn: watch_hours_per_mau
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 424b105f-bdc9-56d1-be8a-9b66ef79fb52
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition kpi_engagement_monthly = m
+		mode: import
+		source =
+				let
+				    kpi_engagement_monthly_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, date(concat(CAST(v.year AS varchar), '-', lpad(CAST(v.month AS varchar), 2, '0'), '-01')) AS month_start FROM acmeplus_kpi_dev.kpi_engagement_monthly v")
+				in
+				    kpi_engagement_monthly_view
+
+	annotation PBI_NavigationStepName = kpi_engagement_monthly_view
+
+	annotation PBI_ResultType = Table
+

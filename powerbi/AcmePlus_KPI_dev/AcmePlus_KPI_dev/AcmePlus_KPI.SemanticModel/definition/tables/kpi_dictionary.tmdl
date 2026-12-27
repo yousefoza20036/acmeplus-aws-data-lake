@@ -1,0 +1,83 @@
+table kpi_dictionary
+	lineageTag: a58073cd-e985-508b-9ef4-53a74acf767e
+
+	measure KPIs = COUNTROWS ( kpi_dictionary )
+		formatString: 0
+		lineageTag: 4c3199e3-1df5-5e8e-8c42-e68cde44ef4e
+
+	measure 'KPIs Revenue' = CALCULATE ( COUNTROWS ( kpi_dictionary ), kpi_dictionary[kpi_group] IN { "Revenue" } )
+		formatString: 0
+		lineageTag: dfc3b7d4-58bf-5d88-acfc-a484779507dc
+
+	measure 'KPIs Acquisition' = CALCULATE ( COUNTROWS ( kpi_dictionary ), kpi_dictionary[kpi_group] IN { "Acquisition" } )
+		formatString: 0
+		lineageTag: 3912ae9b-8197-5241-9546-9c987e848c6e
+
+	measure 'KPIs Churn' = CALCULATE ( COUNTROWS ( kpi_dictionary ), kpi_dictionary[kpi_group] IN { "Churn" } )
+		formatString: 0
+		lineageTag: a1c28446-83f6-5a3c-91a0-f12796d74e4d
+
+	measure 'KPIs Base' = CALCULATE ( COUNTROWS ( kpi_dictionary ), kpi_dictionary[kpi_group] IN { "Base" } )
+		formatString: 0
+		lineageTag: 2a2fdc92-d4d1-509d-8cc6-298889435350
+
+	measure 'KPIs Usage and payments' = CALCULATE ( COUNTROWS ( kpi_dictionary ), kpi_dictionary[kpi_group] IN { "Engagement", "Transactions" } )
+		formatString: 0
+		lineageTag: 36e7c4c1-7420-526c-a031-2c260d61a9d3
+
+	column kpi_group
+		dataType: string
+		lineageTag: 09d26dba-f8b3-5920-a58a-5ccb82454561
+		summarizeBy: none
+		sourceColumn: kpi_group
+		sortByColumn: group_order
+
+	column kpi_name
+		dataType: string
+		lineageTag: 821b1422-c947-54ab-8025-3da5ad33a680
+		summarizeBy: none
+		sourceColumn: kpi_name
+
+	column definition
+		dataType: string
+		lineageTag: fdbf6ab8-542c-514e-9aef-ea9f1c05ebb0
+		summarizeBy: none
+		sourceColumn: definition
+
+	column formula
+		dataType: string
+		lineageTag: 668f7b37-6c69-58cf-9367-98b1cabc2600
+		summarizeBy: none
+		sourceColumn: formula
+
+	column kpi_type
+		dataType: string
+		lineageTag: 8ecefceb-2e59-5448-8ef3-fe3903e0942d
+		summarizeBy: none
+		sourceColumn: kpi_type
+
+	column view_name
+		dataType: string
+		lineageTag: 8404f2dc-e041-563c-9ff0-5ff4c52fbeaa
+		summarizeBy: none
+		sourceColumn: view_name
+
+	column group_order
+		dataType: int64
+		formatString: 0
+		lineageTag: c5daa30a-59f8-5195-a287-182bd307cf87
+		summarizeBy: none
+		sourceColumn: group_order
+
+	partition kpi_dictionary = m
+		mode: import
+		source =
+				let
+				    kpi_dictionary_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, CASE v.kpi_group WHEN 'Revenue' THEN 1 WHEN 'Acquisition' THEN 2 WHEN 'Churn' THEN 3 WHEN 'Base' THEN 4 WHEN 'Transactions' THEN 5 WHEN 'Engagement' THEN 6 ELSE 7 END AS group_order FROM acmeplus_kpi_dev.kpi_dictionary v")
+				in
+				    kpi_dictionary_view
+
+	annotation PBI_NavigationStepName = kpi_dictionary_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,12 @@
+{
+  "app": "npx ts-node --prefer-ts-exts bin/acmeplus.ts",
+  "context": {
+    "stage": "dev",
+    "@aws-cdk/core:defaultCrossStackReferences": "strong",
+    "scheduleEnabled": "true",
+    "githubRunSubjects": [
+      "repo:yousefoza20036@326345791/acmeplus-data-lake@1477620926:environment:dev",
+      "repo:yousefoza20036/acmeplus-data-lake:environment:dev"
+    ]
+  }
+}

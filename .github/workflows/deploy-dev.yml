@@ -1,0 +1,54 @@
+# Deploy both dev stacks on every push to main (or by hand). Prod is never deployed by CI.
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write        # OIDC token for AWS
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false   # never cancel a running CloudFormation deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dev          # only the main branch may use it (environment branch policy)
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Stop before deploying if config/*.json or sql/views/*.sql break a rule (see validate_config.py)
+      - name: Validate config
+        run: python3 validate_config.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cdk/package-lock.json
+
+      - name: npm ci
+        working-directory: cdk
+        run: npm ci
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: gh-deploy-dev-${{ github.run_id }}
+
+      # Always pass alertEmail: without it the SNS e-mail subscription is removed.
+      - name: Guard - ALERT_EMAIL must be set
+        if: vars.ALERT_EMAIL == ''
+        run: |
+          echo "::error::Repository variable ALERT_EMAIL is empty - refusing to deploy"
+          exit 1
+
+      - name: cdk deploy (dev)
+        working-directory: cdk
+        run: npx cdk deploy --all --require-approval never -c alertEmail="${{ vars.ALERT_EMAIL }}"

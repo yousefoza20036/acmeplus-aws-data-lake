@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+cdk/node_modules/
+cdk/cdk.out/
+*.zip
+.DS_Store
+desktop.ini
+node_modules/
+.env
+
+# Web dashboard: local only (virtual env, downloaded / demo data, personal saved views)
+dashboard/.venv/
+dashboard/data/
+dashboard/saved_views.json
+dashboard/state/
+.streamlit/secrets.toml
+.pytest_cache/
+
+# Power BI local files
+**/.pbi/cache.abf
+**/.pbi/localSettings.json

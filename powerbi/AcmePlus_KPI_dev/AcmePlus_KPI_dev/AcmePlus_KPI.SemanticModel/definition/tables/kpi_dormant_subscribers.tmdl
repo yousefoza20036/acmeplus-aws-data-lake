@@ -1,0 +1,57 @@
+table kpi_dormant_subscribers
+	lineageTag: ce8b3473-3c46-553b-a463-4ba86af6fdb5
+
+	measure 'Dormant subscribers' = SUM ( kpi_dormant_subscribers[dormant_subscribers] )
+		formatString: #,0
+		lineageTag: 0f07f482-85fc-5ac3-89e1-1de46f6fa022
+
+	measure 'Dormant share' = DIVIDE ( SUM ( kpi_dormant_subscribers[dormant_subscribers] ), SUM ( kpi_dormant_subscribers[active_subscribers] ) )
+		formatString: 0.0%
+		lineageTag: 30ed9e00-7546-5728-b869-e9f8df69de9f
+
+	column plan_name
+		dataType: string
+		lineageTag: 5c63f2f4-be4c-52da-abd0-6b222d809b30
+		summarizeBy: none
+		sourceColumn: plan_name
+
+	column active_subscribers
+		dataType: int64
+		formatString: #,0
+		lineageTag: ff494a43-c0a1-5b4a-bbde-b67e933719a5
+		summarizeBy: sum
+		sourceColumn: active_subscribers
+
+	column used_last_7_days
+		dataType: int64
+		formatString: #,0
+		lineageTag: 906460f1-84ab-5395-a212-604b35855fdc
+		summarizeBy: sum
+		sourceColumn: used_last_7_days
+
+	column dormant_subscribers
+		dataType: int64
+		formatString: #,0
+		lineageTag: ca2fa773-c6ad-52f6-8ad0-c758a505ca3f
+		summarizeBy: sum
+		sourceColumn: dormant_subscribers
+
+	column dormant_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 20d90fc4-f9a6-5dd2-bf28-8b6067fc5c9c
+		summarizeBy: none
+		sourceColumn: dormant_share
+
+	partition kpi_dormant_subscribers = m
+		mode: import
+		source =
+				let
+				    kpi_dormant_subscribers_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_dormant_subscribers")
+				in
+				    kpi_dormant_subscribers_view
+
+	annotation PBI_NavigationStepName = kpi_dormant_subscribers_view
+
+	annotation PBI_ResultType = Table
+

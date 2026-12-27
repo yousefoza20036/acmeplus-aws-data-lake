@@ -1,0 +1,149 @@
+table kpi_revenue_breakdown_monthly
+	lineageTag: e93ee543-0911-5e0c-859d-070464559e34
+
+	measure 'TTV (breakdown)' = SUM ( kpi_revenue_breakdown_monthly[ttv_reported] )
+		formatString: #,0.00
+		lineageTag: b6abd00d-65db-5727-863b-5eff22d71ce2
+
+	measure 'Keeps (breakdown)' = SUM ( kpi_revenue_breakdown_monthly[platform_keeps] )
+		formatString: #,0.00
+		lineageTag: cfe570d9-2824-5c91-81ee-6195612ed82a
+
+	measure 'Failure rate' = DIVIDE ( SUM ( kpi_revenue_breakdown_monthly[failed_transactions] ), SUM ( kpi_revenue_breakdown_monthly[successful_transactions] ) + SUM ( kpi_revenue_breakdown_monthly[failed_transactions] ) )
+		formatString: 0.00%
+		lineageTag: 91800393-5877-589a-aa63-349377bd70cd
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 6895a772-b07d-56b5-9f5d-b196802bd522
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: ce5a4628-4ae0-548f-887c-396f8e692967
+		summarizeBy: none
+		sourceColumn: month
+
+	column business_line
+		dataType: string
+		lineageTag: 92fd15fc-dd01-58f7-abc0-c550cdef1342
+		summarizeBy: none
+		sourceColumn: business_line
+
+	column plan_name
+		dataType: string
+		lineageTag: 60c5f54f-559b-5d72-8806-1f7156134a50
+		summarizeBy: none
+		sourceColumn: plan_name
+
+	column billing_cycle
+		dataType: string
+		lineageTag: a4742fad-2f02-533b-8ae5-c897cc89ac52
+		summarizeBy: none
+		sourceColumn: billing_cycle
+
+	column method
+		dataType: string
+		lineageTag: 764adcd3-a7f4-55f9-ba76-b74e1d48d6c8
+		summarizeBy: none
+		sourceColumn: method
+
+	column partner_type
+		dataType: string
+		lineageTag: 9f92a3f2-883c-5ea8-bbfa-39dd7be257b7
+		summarizeBy: none
+		sourceColumn: partner_type
+
+	column country
+		dataType: string
+		lineageTag: f9ab4070-0f3b-577a-b194-f680c8b8498f
+		summarizeBy: none
+		sourceColumn: country
+
+	column ttv_reported
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 6526bfdf-4164-5d6b-8251-627e6e6094cc
+		summarizeBy: sum
+		sourceColumn: ttv_reported
+
+	column gross_revenue
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 3c35e99d-5829-578c-868e-3c8939cf4c30
+		summarizeBy: sum
+		sourceColumn: gross_revenue
+
+	column platform_revenue
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 61da200f-18a9-5701-b762-6faaefeaf4d6
+		summarizeBy: sum
+		sourceColumn: platform_revenue
+
+	column platform_keeps
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 4ec87c5e-a835-50f8-89c9-6c241cf1e9f1
+		summarizeBy: sum
+		sourceColumn: platform_keeps
+
+	column revenue_at_risk
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 81316c91-584e-53be-99ed-4849a623c654
+		summarizeBy: sum
+		sourceColumn: revenue_at_risk
+
+	column successful_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 40d20f9d-d93a-5447-afd1-571bf93ab9c6
+		summarizeBy: sum
+		sourceColumn: successful_transactions
+
+	column failed_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 7eea8e7c-c6f2-5146-8e0a-ac28c69f41fd
+		summarizeBy: sum
+		sourceColumn: failed_transactions
+
+	column refund_transactions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 3059b45f-5d7b-5464-a6ae-6214aba67be3
+		summarizeBy: sum
+		sourceColumn: refund_transactions
+
+	column paying_users
+		dataType: int64
+		formatString: #,0
+		lineageTag: d5a82afa-e692-5bd0-acaa-3cc563ae1dba
+		summarizeBy: sum
+		sourceColumn: paying_users
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 77e18692-1f5e-5039-bc32-dff955f2f3e8
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition kpi_revenue_breakdown_monthly = m
+		mode: import
+		source =
+				let
+				    kpi_revenue_breakdown_monthly_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, date(concat(CAST(v.year AS varchar), '-', lpad(CAST(v.month AS varchar), 2, '0'), '-01')) AS month_start FROM acmeplus_kpi_dev.kpi_revenue_breakdown_monthly v")
+				in
+				    kpi_revenue_breakdown_monthly_view
+
+	annotation PBI_NavigationStepName = kpi_revenue_breakdown_monthly_view
+
+	annotation PBI_ResultType = Table
+

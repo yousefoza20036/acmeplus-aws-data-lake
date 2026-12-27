@@ -1,0 +1,121 @@
+table kpi_plan_changes_monthly
+	lineageTag: 26ecaca1-6e04-5e53-84a1-e5d0d670b9e1
+
+	measure 'Plan upgrades' = SUM ( kpi_plan_changes_monthly[upgrades] )
+		formatString: #,0
+		lineageTag: 4abb5f4f-67f3-53d1-aef4-7ae66d28f15f
+
+	measure 'Plan downgrades' = SUM ( kpi_plan_changes_monthly[downgrades] )
+		formatString: #,0
+		lineageTag: 690a8f71-0a05-5ef2-b2da-c5cd6a6355aa
+
+	measure 'Expansion MRR' = SUM ( kpi_plan_changes_monthly[expansion_mrr] )
+		formatString: #,0.00
+		lineageTag: ff1c82f4-b1b0-5416-b7b6-e66e000874d7
+
+	measure 'Contraction MRR' = SUM ( kpi_plan_changes_monthly[contraction_mrr] )
+		formatString: #,0.00
+		lineageTag: f11b35d9-5090-5f74-a257-38a52c3a3af3
+
+	measure 'Net MRR change' = SUM ( kpi_plan_changes_monthly[net_change_mrr] )
+		formatString: #,0.00
+		lineageTag: dc83fe38-ba4b-5e7e-87d7-c39a18f1904d
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 78325e12-22e4-5b9f-8e52-906e7fc9d2bb
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: c275171a-4501-5eb9-909a-28836abc78c3
+		summarizeBy: none
+		sourceColumn: month
+
+	column upgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: fb4e8919-221d-5c1a-9715-e3c72242d9d6
+		summarizeBy: sum
+		sourceColumn: upgrades
+
+	column downgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: cf84ddf2-26b5-5e1f-984f-05ddd95aeae1
+		summarizeBy: sum
+		sourceColumn: downgrades
+
+	column net_plan_changes
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1e7d8ce2-8403-5fb4-b0f8-a0a2f69d5bfe
+		summarizeBy: sum
+		sourceColumn: net_plan_changes
+
+	column unknown_previous_plan
+		dataType: int64
+		formatString: #,0
+		lineageTag: cb767aee-e181-582c-9601-e022be9503ce
+		summarizeBy: sum
+		sourceColumn: unknown_previous_plan
+
+	column expansion_mrr
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b35c0b4d-c65e-52f9-9b94-da763db8c947
+		summarizeBy: sum
+		sourceColumn: expansion_mrr
+
+	column contraction_mrr
+		dataType: double
+		formatString: #,0.00
+		lineageTag: a72bb70f-eb3c-5609-8b38-1c4d5c941a24
+		summarizeBy: sum
+		sourceColumn: contraction_mrr
+
+	column net_change_mrr
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 054c77b6-860d-5ec2-9429-b21c918ec092
+		summarizeBy: sum
+		sourceColumn: net_change_mrr
+
+	column upgrades_lowering_mrr
+		dataType: int64
+		formatString: #,0
+		lineageTag: bde97609-456f-56d5-98df-105ffa6561ba
+		summarizeBy: sum
+		sourceColumn: upgrades_lowering_mrr
+
+	column downgrades_raising_mrr
+		dataType: int64
+		formatString: #,0
+		lineageTag: 05c2ab85-9f72-5d12-9e10-45b4a3b19543
+		summarizeBy: sum
+		sourceColumn: downgrades_raising_mrr
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 0505df9e-5cae-513b-8fee-a350e02c8dca
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition kpi_plan_changes_monthly = m
+		mode: import
+		source =
+				let
+				    kpi_plan_changes_monthly_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, date(concat(CAST(v.year AS varchar), '-', lpad(CAST(v.month AS varchar), 2, '0'), '-01')) AS month_start FROM acmeplus_kpi_dev.kpi_plan_changes_monthly v")
+				in
+				    kpi_plan_changes_monthly_view
+
+	annotation PBI_NavigationStepName = kpi_plan_changes_monthly_view
+
+	annotation PBI_ResultType = Table
+

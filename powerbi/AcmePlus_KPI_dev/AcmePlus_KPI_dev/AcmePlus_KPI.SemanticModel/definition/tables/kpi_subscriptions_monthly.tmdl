@@ -1,0 +1,252 @@
+table kpi_subscriptions_monthly
+	lineageTag: 627bdc54-bfba-5229-b07c-231fc0a07fd0
+
+	measure 'Acquisitions attempted' = SUM ( kpi_subscriptions_monthly[acquisitions_attempted] )
+		formatString: #,0
+		lineageTag: f4ff2bb6-ce8c-512c-9b87-af46de47316e
+
+	measure 'Billable acquisitions' = SUM ( kpi_subscriptions_monthly[billable_acquisitions] )
+		formatString: #,0
+		lineageTag: c89dfa4f-956c-58cf-803d-be56b3b433d9
+
+	measure 'Billable rate' = DIVIDE ( [Billable acquisitions], [Acquisitions attempted] )
+		formatString: 0.00%
+		lineageTag: acd23cf9-df4c-557f-a588-4317391449bc
+
+	measure 'Instant paid acquisitions' = SUM ( kpi_subscriptions_monthly[instant_paid_acquisitions] )
+		formatString: #,0
+		lineageTag: 224aa79a-3833-54e7-a712-77dc08611753
+
+	measure 'Never activated' = SUM ( kpi_subscriptions_monthly[never_activated] )
+		formatString: #,0
+		lineageTag: 55a276ec-963b-5f4c-b964-359b4be9056c
+
+	measure 'Acquisitions with promo' = SUM ( kpi_subscriptions_monthly[acquisitions_with_promo] )
+		formatString: #,0
+		lineageTag: ac50c817-86c6-5ffe-9dc2-cd767e245ce0
+
+	measure 'Paying reconnections' = SUM ( kpi_subscriptions_monthly[reconnections] )
+		formatString: #,0
+		lineageTag: d4b55ddf-8ac1-5785-87a0-f956c1a2e74c
+
+	measure Cancels = SUM ( kpi_subscriptions_monthly[churn] )
+		formatString: #,0
+		lineageTag: 6c25bd5e-6f8a-5230-8a95-cbd26348afa7
+
+	measure 'Voluntary churn' = SUM ( kpi_subscriptions_monthly[voluntary_churn] )
+		formatString: #,0
+		lineageTag: a94114f1-a274-50f5-92e8-bc0a21e3890c
+
+	measure 'Involuntary churn' = SUM ( kpi_subscriptions_monthly[involuntary_churn] )
+		formatString: #,0
+		lineageTag: 097d65fc-fe03-5cc3-b8d0-6cf82491b927
+
+	measure 'Instant churns' = SUM ( kpi_subscriptions_monthly[instant_churns] )
+		formatString: #,0
+		lineageTag: 00c884c7-dffa-5fa1-8736-d93d2e08cd0a
+
+	measure 'Instant churn %' = DIVIDE ( [Instant churns], [Billable acquisitions] )
+		formatString: 0.00%
+		lineageTag: eb68c3a8-4605-50a5-bf38-d556a12e0668
+
+	measure 'Net adds' = SUM ( kpi_subscriptions_monthly[net_adds] )
+		formatString: #,0
+		lineageTag: 21ea2b3a-2ff4-5837-8735-d7fffce25c0d
+
+	measure 'Renewal success rate' = DIVIDE ( SUM ( kpi_subscriptions_monthly[renewals_paid] ), SUM ( kpi_subscriptions_monthly[renewals_due] ) )
+		formatString: 0.00%
+		lineageTag: 1af38807-5ed1-5534-94cf-650d400a7795
+
+	measure 'Average monthly churn rate' = VAR lastDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), ALL ( kpi_subscriptions_daily ) ) RETURN AVERAGEX ( FILTER ( kpi_subscriptions_monthly, EOMONTH ( kpi_subscriptions_monthly[month_start], 0 ) <= lastDay ), kpi_subscriptions_monthly[churn_rate] )
+		formatString: 0.00%
+		lineageTag: 199d5fcd-fca9-5e4e-82ad-91cf331e5f98
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: ee048793-b380-5476-841a-bd3ff3d48f3f
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: c80379bf-2444-5e26-a94f-d7a95c7c69da
+		summarizeBy: none
+		sourceColumn: month
+
+	column acquisitions_attempted
+		dataType: int64
+		formatString: #,0
+		lineageTag: dc629135-5b32-5dbc-ba67-e3f5e8530a1b
+		summarizeBy: sum
+		sourceColumn: acquisitions_attempted
+
+	column billable_acquisitions
+		dataType: int64
+		formatString: #,0
+		lineageTag: fbb9960f-faa1-585f-8dac-4b6fb1e9185d
+		summarizeBy: sum
+		sourceColumn: billable_acquisitions
+
+	column instant_paid_acquisitions
+		dataType: int64
+		formatString: #,0
+		lineageTag: de8efef5-dc63-5ea4-9ae9-ce29fb6d41c2
+		summarizeBy: sum
+		sourceColumn: instant_paid_acquisitions
+
+	column never_activated
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2b6e2438-1a47-5b64-b2ea-7c85b482a2b2
+		summarizeBy: sum
+		sourceColumn: never_activated
+
+	column acquisitions_with_promo
+		dataType: int64
+		formatString: #,0
+		lineageTag: 06878432-47a8-50a9-bbc2-4a549f8a58a0
+		summarizeBy: sum
+		sourceColumn: acquisitions_with_promo
+
+	column reconnections
+		dataType: int64
+		formatString: #,0
+		lineageTag: a43a42ea-f730-50d4-b315-8292d3525593
+		summarizeBy: sum
+		sourceColumn: reconnections
+
+	column renewals_due
+		dataType: int64
+		formatString: #,0
+		lineageTag: 60f99069-d136-5d14-bd85-0dccb72be5ac
+		summarizeBy: sum
+		sourceColumn: renewals_due
+
+	column renewals_paid
+		dataType: int64
+		formatString: #,0
+		lineageTag: cc5687a1-e8b5-526e-940d-f2b8059d8749
+		summarizeBy: sum
+		sourceColumn: renewals_paid
+
+	column churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: 83dc7d6b-2129-5b03-9099-f7cf01551bf2
+		summarizeBy: sum
+		sourceColumn: churn
+
+	column voluntary_churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: e1862b87-9db4-5d6f-9deb-c9b1d88d7ae0
+		summarizeBy: sum
+		sourceColumn: voluntary_churn
+
+	column involuntary_churn
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1362cbb3-fe76-5967-a13a-8618bba1144a
+		summarizeBy: sum
+		sourceColumn: involuntary_churn
+
+	column instant_churns
+		dataType: int64
+		formatString: #,0
+		lineageTag: dd038d64-16d3-5b82-9953-dad826b0dca5
+		summarizeBy: sum
+		sourceColumn: instant_churns
+
+	column upgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: 045a25c1-3e72-5bf2-b387-8ea74ee48f64
+		summarizeBy: sum
+		sourceColumn: upgrades
+
+	column downgrades
+		dataType: int64
+		formatString: #,0
+		lineageTag: c6b37a0a-7a53-5b6e-83da-461bd7bc73e1
+		summarizeBy: sum
+		sourceColumn: downgrades
+
+	column base_start
+		dataType: int64
+		formatString: #,0
+		lineageTag: d8369914-5c23-5460-b5fa-19f6cce4d394
+		summarizeBy: sum
+		sourceColumn: base_start
+
+	column base_end
+		dataType: int64
+		formatString: #,0
+		lineageTag: db31b230-84a1-5a24-a3c3-64cfc5958e06
+		summarizeBy: sum
+		sourceColumn: base_end
+
+	column days
+		dataType: int64
+		formatString: 0
+		lineageTag: 3479f9cd-b717-578e-8782-391221e8f8dc
+		summarizeBy: none
+		sourceColumn: days
+
+	column net_adds
+		dataType: int64
+		formatString: #,0
+		lineageTag: 917c9b30-3a53-5d88-b3d1-0de5a01cead5
+		summarizeBy: sum
+		sourceColumn: net_adds
+
+	column churn_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: d32e8236-db73-5ee2-bb3f-cbe9cfed9039
+		summarizeBy: none
+		sourceColumn: churn_rate
+
+	column renewal_success_rate
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 4413f08f-25bc-50c2-862f-443e3638e679
+		summarizeBy: none
+		sourceColumn: renewal_success_rate
+
+	column instant_churn_pct
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 5c6d192d-7a22-5c56-bb1e-ac2933f9ad13
+		summarizeBy: none
+		sourceColumn: instant_churn_pct
+
+	column voluntary_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 1cdcf821-62f0-557e-9801-730750e72831
+		summarizeBy: none
+		sourceColumn: voluntary_share
+
+	column month_start
+		dataType: dateTime
+		formatString: mmm yyyy
+		lineageTag: 1913acd4-7002-5238-9c0c-6cbcfaf157a1
+		summarizeBy: none
+		sourceColumn: month_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition kpi_subscriptions_monthly = m
+		mode: import
+		source =
+				let
+				    kpi_subscriptions_monthly_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, date(concat(CAST(v.year AS varchar), '-', lpad(CAST(v.month AS varchar), 2, '0'), '-01')) AS month_start FROM acmeplus_kpi_dev.kpi_subscriptions_monthly v")
+				in
+				    kpi_subscriptions_monthly_view
+
+	annotation PBI_NavigationStepName = kpi_subscriptions_monthly_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,4 @@
+method,partner_type,partner_share
+carrier_billing,mobile operator,0.40
+wallet,wallet provider,0.10
+card,card processor,0.03

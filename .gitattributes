@@ -1,0 +1,6 @@
+# Files read on Linux (the dashboard container, CDK image staging) keep LF line endings on every PC.
+# With CRLF (Windows checkout, core.autocrlf=true) CDK reads ".dockerignore" lines with a trailing "\r", so no rule
+# matches and the whole repo (node_modules included) would be copied into the image build context.
+.dockerignore           text eol=lf
+dashboard/Dockerfile    text eol=lf
+dashboard/hosting/*.py  text eol=lf

@@ -1,0 +1,37 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["kpi_app_version_daily","kpi_cohort_retention","kpi_customer_value","kpi_data_quality","kpi_dictionary","kpi_dormant_subscribers","kpi_engagement_daily","kpi_engagement_monthly","kpi_margin_by_plan_method","kpi_mrr_month_end","kpi_payments_time","kpi_plan_changes_monthly","kpi_promo_performance","kpi_revenue_breakdown_monthly","kpi_revenue_monthly","kpi_subscriptions_daily","kpi_subscriptions_monthly","kpi_churn_split","kpi_money_chain"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table kpi_app_version_daily
+ref table kpi_cohort_retention
+ref table kpi_customer_value
+ref table kpi_data_quality
+ref table kpi_dictionary
+ref table kpi_dormant_subscribers
+ref table kpi_engagement_daily
+ref table kpi_engagement_monthly
+ref table kpi_margin_by_plan_method
+ref table kpi_mrr_month_end
+ref table kpi_payments_time
+ref table kpi_plan_changes_monthly
+ref table kpi_promo_performance
+ref table kpi_revenue_breakdown_monthly
+ref table kpi_revenue_monthly
+ref table kpi_subscriptions_daily
+ref table kpi_subscriptions_monthly
+ref table kpi_churn_split
+ref table kpi_money_chain
+ref table Notes
+
+ref cultureInfo en-US
+

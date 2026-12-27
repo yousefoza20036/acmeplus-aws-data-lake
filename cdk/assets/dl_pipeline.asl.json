@@ -1,0 +1,1196 @@
+{
+  "Comment": "Data lake pipeline (Phase 13.6). Input: {\"client\": \"acmeplus\", \"full_refresh\": false}. Everything else comes from DynamoDB.",
+  "QueryLanguage": "JSONata",
+  "StartAt": "Init",
+  "States": {
+    "Init": {
+      "Type": "Pass",
+      "Comment": "run_id = start time + execution name: sortable and safe in S3 paths",
+      "Assign": {
+        "client": "{% $states.input.client %}",
+        "full_refresh": "{% $exists($states.input.full_refresh) and $states.input.full_refresh = true %}",
+        "run_id": "{% $replace($replace($substring($states.context.Execution.StartTime, 0, 19), '-', ''), ':', '') & '-' & $substring($states.context.Execution.Name, 0, 8) %}",
+        "region": "{% $split($states.context.Execution.Id, ':')[3] %}",
+        "account": "{% $split($states.context.Execution.Id, ':')[4] %}"
+      },
+      "Next": "LoadSettings"
+    },
+    "LoadSettings": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:getItem",
+      "Arguments": {
+        "TableName": "dl_etl_config",
+        "Key": {
+          "client": {
+            "S": "{% $client %}"
+          },
+          "config_key": {
+            "S": "pipeline#settings"
+          }
+        }
+      },
+      "Assign": {
+        "bucket": "{% $states.result.Item.bucket.S %}",
+        "datasets": "{% $append([], $states.result.Item.datasets.L.S) %}",
+        "crawlers": "{% $append([], $states.result.Item.crawlers.L.S) %}",
+        "silver_job": "{% $states.result.Item.silver_job.S %}",
+        "gold_job": "{% $states.result.Item.gold_job.S %}",
+        "dq_job": "{% $states.result.Item.dq_job.S %}",
+        "worker_type": "{% $states.result.Item.worker_type.S %}",
+        "min_pending": "{% $number($states.result.Item.min_pending_files.N) %}",
+        "lock_minutes": "{% $number($states.result.Item.lock_timeout_minutes.N) %}",
+        "topic_arn": "{% 'arn:aws:sns:' & $region & ':' & $account & ':' & $states.result.Item.alerts_topic.S %}",
+        "max_failures": "{% $exists($states.result.Item.max_consecutive_failures.N) ? $number($states.result.Item.max_consecutive_failures.N) : 3 %}",
+        "max_files": "{% $exists($states.result.Item.max_files_per_run.N) ? $number($states.result.Item.max_files_per_run.N) : 1000 %}"
+      },
+      "Next": "ListPendingFiles",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "ListPendingFiles": {
+      "Type": "Task",
+      "Comment": "Sparse GSI 'pending': files accepted and not processed yet, OLDEST first, at most max_files_per_run (default 1000) per run. 14.4: without a limit a backlog of ~2,000 files exceeded the 256 KB state payload (States.DataLimitExceeded); the rest waits for the next run.",
+      "Resource": "arn:aws:states:::aws-sdk:dynamodb:query",
+      "Arguments": {
+        "TableName": "dl_file_registry",
+        "IndexName": "pending",
+        "KeyConditionExpression": "pending_client = :c",
+        "ExpressionAttributeValues": {
+          ":c": {
+            "S": "{% $client %}"
+          }
+        },
+        "ProjectionExpression": "file_key, dataset",
+        "Limit": "{% $max_files %}",
+        "ScanIndexForward": true
+      },
+      "Assign": {
+        "files": "{% $append([], $states.result.Items.{'file_key': file_key.S, 'dataset': dataset.S}) %}"
+      },
+      "Next": "AnyPendingFiles",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "AnyPendingFiles": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $count($files) >= $min_pending %}",
+          "Next": "CheckHealth"
+        }
+      ],
+      "Default": "NothingToDo"
+    },
+    "NothingToDo": {
+      "Type": "Succeed",
+      "Comment": "No pending files: the run ends in seconds, no Glue cost"
+    },
+    "AcquireLock": {
+      "Type": "Task",
+      "Comment": "Only one run per client at a time; a lock older than lock_timeout_minutes is treated as stale",
+      "Resource": "arn:aws:states:::dynamodb:putItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Item": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "LOCK"
+          },
+          "owner": {
+            "S": "{% $run_id %}"
+          },
+          "acquired_at": {
+            "S": "{% $now() %}"
+          },
+          "expires_at": {
+            "N": "{% $string($floor($millis() / 1000) + $lock_minutes * 60) %}"
+          }
+        },
+        "ConditionExpression": "attribute_not_exists(run_id) OR expires_at < :now",
+        "ExpressionAttributeValues": {
+          ":now": {
+            "N": "{% $string($floor($millis() / 1000)) %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "DynamoDB.ConditionalCheckFailedException"
+          ],
+          "Next": "AlreadyRunning"
+        }
+      ],
+      "Next": "RecordRun",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "AlreadyRunning": {
+      "Type": "Succeed",
+      "Comment": "Another run holds the lock; the files stay pending for the next run"
+    },
+    "RecordRun": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:putItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Item": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "{% $run_id %}"
+          },
+          "status": {
+            "S": "RUNNING"
+          },
+          "started_at": {
+            "S": "{% $states.context.Execution.StartTime %}"
+          },
+          "execution_arn": {
+            "S": "{% $states.context.Execution.Id %}"
+          },
+          "files": {
+            "N": "{% $string($count($files)) %}"
+          },
+          "datasets": {
+            "SS": "{% $append([], $distinct($files.dataset)) %}"
+          },
+          "full_refresh": {
+            "BOOL": "{% $full_refresh %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "Crawlers",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "Crawlers": {
+      "Type": "Map",
+      "Comment": "All crawlers at once; each one: start, then poll until READY (StartCrawler has no .sync)",
+      "Items": "{% $crawlers %}",
+      "ItemSelector": {
+        "name": "{% $states.context.Map.Item.Value %}"
+      },
+      "MaxConcurrency": 0,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "StartCrawler",
+        "States": {
+          "StartCrawler": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler",
+            "Arguments": {
+              "Name": "{% $states.input.name %}"
+            },
+            "Assign": {
+              "crawler": "{% $states.input.name %}"
+            },
+            "Catch": [
+              {
+                "ErrorEquals": [
+                  "Glue.CrawlerRunningException"
+                ],
+                "Assign": {
+                  "crawler": "{% $states.input.name %}"
+                },
+                "Next": "WaitCrawler"
+              }
+            ],
+            "Next": "WaitCrawler",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ThrottlingException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException",
+                  "DynamoDB.ThrottlingException",
+                  "DynamoDB.ProvisionedThroughputExceededException",
+                  "DynamoDB.InternalServerErrorException",
+                  "S3.SlowDownException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ]
+          },
+          "WaitCrawler": {
+            "Type": "Wait",
+            "Seconds": 45,
+            "Next": "GetCrawler"
+          },
+          "GetCrawler": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler",
+            "Arguments": {
+              "Name": "{% $crawler %}"
+            },
+            "Assign": {
+              "crawler_state": "{% $states.result.Crawler.State %}",
+              "crawl_status": "{% $exists($states.result.Crawler.LastCrawl.Status) ? $states.result.Crawler.LastCrawl.Status : 'NONE' %}"
+            },
+            "Next": "CrawlerReady",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ThrottlingException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException",
+                  "DynamoDB.ThrottlingException",
+                  "DynamoDB.ProvisionedThroughputExceededException",
+                  "DynamoDB.InternalServerErrorException",
+                  "S3.SlowDownException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Comment": "LastCrawl is missing until a crawler has finished once (new crawler) -> 'NONE' (14.4 fix)"
+          },
+          "CrawlerReady": {
+            "Type": "Choice",
+            "Choices": [
+              {
+                "Condition": "{% $crawler_state = 'READY' and $crawl_status = 'FAILED' %}",
+                "Next": "CrawlerFailed"
+              },
+              {
+                "Condition": "{% $crawler_state = 'READY' %}",
+                "Next": "CrawlerDone"
+              }
+            ],
+            "Default": "WaitCrawler"
+          },
+          "CrawlerFailed": {
+            "Type": "Fail",
+            "Error": "CrawlerFailed",
+            "Cause": "{% $crawler & ' finished with FAILED' %}"
+          },
+          "CrawlerDone": {
+            "Type": "Succeed"
+          }
+        }
+      },
+      "Output": "{% {} %}",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "Silver"
+    },
+    "Silver": {
+      "Type": "Map",
+      "Comment": "One generic silver job run per dataset that has pending files, all in parallel; each dataset takes its own files off the pending list as soon as its silver run succeeded",
+      "Items": "{% $append([], $distinct($files.dataset)) %}",
+      "ItemSelector": {
+        "dataset": "{% $states.context.Map.Item.Value %}",
+        "keys": "{% $append([], $files[dataset = $states.context.Map.Item.Value].$substringAfter(file_key, $bucket & '/')) %}",
+        "client": "{% $client %}",
+        "run_id": "{% $run_id %}",
+        "bucket": "{% $bucket %}",
+        "job": "{% $silver_job %}",
+        "worker_type": "{% $worker_type %}",
+        "file_keys": "{% $append([], $files[dataset = $states.context.Map.Item.Value].file_key) %}"
+      },
+      "MaxConcurrency": 4,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "SilverConfig",
+        "States": {
+          "SilverConfig": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::dynamodb:getItem",
+            "Arguments": {
+              "TableName": "dl_etl_config",
+              "Key": {
+                "client": {
+                  "S": "{% $states.input.client %}"
+                },
+                "config_key": {
+                  "S": "{% 'silver#' & $states.input.dataset %}"
+                }
+              }
+            },
+            "Assign": {
+              "p": "{% $states.input %}",
+              "workers": "{% $number($states.result.Item.workers.N) %}",
+              "manifest_key": "{% 'pipeline/manifests/' & $states.input.client & '/' & $states.input.run_id & '/' & $states.input.dataset & '.json' %}"
+            },
+            "Next": "WriteManifest",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ThrottlingException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException",
+                  "DynamoDB.ThrottlingException",
+                  "DynamoDB.ProvisionedThroughputExceededException",
+                  "DynamoDB.InternalServerErrorException",
+                  "S3.SlowDownException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ]
+          },
+          "WriteManifest": {
+            "Type": "Task",
+            "Comment": "The exact files of this run (replaces job bookmarks)",
+            "Resource": "arn:aws:states:::aws-sdk:s3:putObject",
+            "Arguments": {
+              "Bucket": "{% $p.bucket %}",
+              "Key": "{% $manifest_key %}",
+              "Body": "{% $string({'files': $p.keys}) %}",
+              "ContentType": "application/json"
+            },
+            "Next": "RunSilver",
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.ThrottlingException",
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException",
+                  "DynamoDB.ThrottlingException",
+                  "DynamoDB.ProvisionedThroughputExceededException",
+                  "DynamoDB.InternalServerErrorException",
+                  "S3.SlowDownException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ]
+          },
+          "RunSilver": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::glue:startJobRun.sync",
+            "Arguments": {
+              "JobName": "{% $p.job %}",
+              "WorkerType": "{% $p.worker_type %}",
+              "NumberOfWorkers": "{% $workers %}",
+              "Arguments": {
+                "--client": "{% $p.client %}",
+                "--dataset": "{% $p.dataset %}",
+                "--run_id": "{% $p.run_id %}",
+                "--manifest": "{% 's3://' & $p.bucket & '/' & $manifest_key %}",
+                "--mode": "prod"
+              }
+            },
+            "Retry": [
+              {
+                "ErrorEquals": [
+                  "Glue.InternalServiceException",
+                  "Glue.OperationTimeoutException",
+                  "DynamoDB.ThrottlingException",
+                  "DynamoDB.ProvisionedThroughputExceededException",
+                  "DynamoDB.InternalServerErrorException",
+                  "S3.SlowDownException"
+                ],
+                "IntervalSeconds": 5,
+                "MaxAttempts": 6,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              },
+              {
+                "ErrorEquals": [
+                  "Glue.ConcurrentRunsExceededException",
+                  "Glue.ThrottlingException"
+                ],
+                "IntervalSeconds": 60,
+                "MaxAttempts": 5,
+                "BackoffRate": 2,
+                "JitterStrategy": "FULL"
+              }
+            ],
+            "Next": "ClearPending"
+          },
+          "ClearPending": {
+            "Type": "Map",
+            "Comment": "Silver has these files now: take them off the pending list so no later run reads them again",
+            "Items": "{% $p.file_keys %}",
+            "ItemSelector": {
+              "file_key": "{% $states.context.Map.Item.Value %}",
+              "run_id": "{% $p.run_id %}"
+            },
+            "MaxConcurrency": 10,
+            "ItemProcessor": {
+              "ProcessorConfig": {
+                "Mode": "INLINE"
+              },
+              "StartAt": "Unpend",
+              "States": {
+                "Unpend": {
+                  "Type": "Task",
+                  "Resource": "arn:aws:states:::dynamodb:updateItem",
+                  "Arguments": {
+                    "TableName": "dl_file_registry",
+                    "Key": {
+                      "file_key": {
+                        "S": "{% $states.input.file_key %}"
+                      }
+                    },
+                    "UpdateExpression": "REMOVE pending_client SET processed_run_id = :r",
+                    "ExpressionAttributeValues": {
+                      ":r": {
+                        "S": "{% $states.input.run_id %}"
+                      }
+                    }
+                  },
+                  "Retry": [
+                    {
+                      "ErrorEquals": [
+                        "Glue.ThrottlingException",
+                        "Glue.InternalServiceException",
+                        "Glue.OperationTimeoutException",
+                        "DynamoDB.InternalServerErrorException",
+                        "S3.SlowDownException"
+                      ],
+                      "IntervalSeconds": 5,
+                      "MaxAttempts": 6,
+                      "BackoffRate": 2,
+                      "JitterStrategy": "FULL"
+                    },
+                    {
+                      "ErrorEquals": [
+                        "DynamoDB.ProvisionedThroughputExceededException",
+                        "DynamoDB.ThrottlingException"
+                      ],
+                      "IntervalSeconds": 2,
+                      "MaxAttempts": 5,
+                      "BackoffRate": 2
+                    }
+                  ],
+                  "End": true
+                }
+              }
+            },
+            "Output": "{% {} %}",
+            "End": true
+          }
+        }
+      },
+      "Output": "{% {} %}",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "Gold"
+    },
+    "Gold": {
+      "Type": "Task",
+      "Comment": "Unchanged gold job (incremental from its watermark; full rebuild when full_refresh = true)",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "{% $gold_job %}",
+        "Arguments": {
+          "--FULL_REFRESH": "{% $full_refresh ? 'true' : 'false' %}"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Glue.ConcurrentRunsExceededException",
+            "Glue.ThrottlingException"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 5,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "States.TaskFailed"
+          ],
+          "IntervalSeconds": 120,
+          "MaxAttempts": 1
+        }
+      ],
+      "Output": "{% {} %}",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "DataQuality"
+    },
+    "DataQuality": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Arguments": {
+        "JobName": "{% $dq_job %}",
+        "Arguments": {
+          "--client": "{% $client %}",
+          "--run_id": "{% $run_id %}",
+          "--mode": "prod"
+        }
+      },
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        },
+        {
+          "ErrorEquals": [
+            "Glue.ConcurrentRunsExceededException",
+            "Glue.ThrottlingException"
+          ],
+          "IntervalSeconds": 60,
+          "MaxAttempts": 5,
+          "BackoffRate": 2
+        }
+      ],
+      "Output": "{% {} %}",
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "ReadDQ"
+    },
+    "ReadDQ": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:getItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "{% $run_id %}"
+          }
+        },
+        "ConsistentRead": true
+      },
+      "Assign": {
+        "dq_critical": "{% $number($states.result.Item.dq_critical_failed.N) %}",
+        "dq_not_passed": "{% $number($states.result.Item.dq_not_passed.N) %}",
+        "dq_report": "{% $states.result.Item.dq_report.S %}"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "DQProblems",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "DQProblems": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $dq_not_passed > 0 %}",
+          "Next": "SendDQReport"
+        }
+      ],
+      "Default": "MarkDone"
+    },
+    "SendDQReport": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "{% $topic_arn %}",
+        "Subject": "{% $substring($client & ': data quality ' & ($dq_critical > 0 ? 'CRITICAL ' : '') & 'issues, run ' & $run_id, 0, 99) %}",
+        "Message": "{% $dq_report & '\\n\\nOpen the run: https://' & $region & '.console.aws.amazon.com/states/home?region=' & $region & '#/v2/executions/details/' & $states.context.Execution.Id %}"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "MarkDone",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "MarkDone": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "{% $run_id %}"
+          }
+        },
+        "UpdateExpression": "SET #s = :s, finished_at = :f",
+        "ExpressionAttributeNames": {
+          "#s": "status"
+        },
+        "ExpressionAttributeValues": {
+          ":s": {
+            "S": "{% $dq_critical > 0 ? 'SUCCEEDED_DQ_CRITICAL' : 'SUCCEEDED' %}"
+          },
+          ":f": {
+            "S": "{% $now() %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Assign": {
+            "error": "{% $states.errorOutput %}"
+          },
+          "Next": "MarkFailed"
+        }
+      ],
+      "Next": "ResetFailures",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "ReleaseLock": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:deleteItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "LOCK"
+          }
+        },
+        "ConditionExpression": "#o = :me",
+        "ExpressionAttributeNames": {
+          "#o": "owner"
+        },
+        "ExpressionAttributeValues": {
+          ":me": {
+            "S": "{% $run_id %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "DynamoDB.ConditionalCheckFailedException"
+          ],
+          "Next": "Done"
+        }
+      ],
+      "Next": "Done",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "Done": {
+      "Type": "Succeed"
+    },
+    "MarkFailed": {
+      "Type": "Task",
+      "Comment": "Saga: undo what this run holds (status, lock) and tell someone",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "{% $run_id %}"
+          }
+        },
+        "UpdateExpression": "SET #s = :s, finished_at = :f, #e = :e",
+        "ExpressionAttributeNames": {
+          "#s": "status",
+          "#e": "error"
+        },
+        "ExpressionAttributeValues": {
+          ":s": {
+            "S": "FAILED"
+          },
+          ":f": {
+            "S": "{% $now() %}"
+          },
+          ":e": {
+            "S": "{% $substring($string($error), 0, 2000) %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "CountFailure"
+        }
+      ],
+      "Next": "CountFailure",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "ReleaseLockAfterFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:deleteItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "LOCK"
+          }
+        },
+        "ConditionExpression": "#o = :me",
+        "ExpressionAttributeNames": {
+          "#o": "owner"
+        },
+        "ExpressionAttributeValues": {
+          ":me": {
+            "S": "{% $run_id %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "AlertFailure"
+        }
+      ],
+      "Next": "AlertFailure",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "AlertFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Arguments": {
+        "TopicArn": "{% $topic_arn %}",
+        "Subject": "{% $substring($client & ': pipeline FAILED, run ' & $run_id, 0, 99) %}",
+        "Message": "{% 'Pipeline run ' & $run_id & ' failed (' & $string($failures) & ' failed run(s) in a row; the pipeline pauses at ' & $string($max_failures) & ').\\n\\nError: ' & $string($error.Error) & '\\nCause: ' & $substring($string($error.Cause), 0, 3000) & '\\n\\nThe lock is released. The files stay pending: the next scheduled run retries them until the pause limit.\\nAfter fixing the cause, reset the counter: aws dynamodb delete-item --table-name dl_pipeline_state --key ' & $string({'pipeline': {'S': $client}, 'run_id': {'S': 'HEALTH'}}) & '\\nExecution: ' & $states.context.Execution.Id & '\\nOpen the run: https://' & $region & '.console.aws.amazon.com/states/home?region=' & $region & '#/v2/executions/details/' & $states.context.Execution.Id %}"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "Failed"
+        }
+      ],
+      "Next": "Failed",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "Failed": {
+      "Type": "Fail",
+      "Error": "PipelineFailed",
+      "Cause": "{% $substring($string($error), 0, 2000) %}"
+    },
+    "CheckHealth": {
+      "Type": "Task",
+      "Comment": "Circuit breaker: after N failed runs in a row the pipeline pauses instead of retrying every 15 min",
+      "Resource": "arn:aws:states:::dynamodb:getItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "HEALTH"
+          }
+        },
+        "ConsistentRead": true
+      },
+      "Assign": {
+        "failures": "{% $exists($states.result.Item.consecutive_failures.N) ? $number($states.result.Item.consecutive_failures.N) : 0 %}"
+      },
+      "Next": "Paused",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "Paused": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Condition": "{% $failures >= $max_failures %}",
+          "Next": "PausedAfterFailures"
+        }
+      ],
+      "Default": "AcquireLock"
+    },
+    "PausedAfterFailures": {
+      "Type": "Succeed",
+      "Comment": "Paused: fix the cause, then reset with: aws dynamodb delete-item --table-name dl_pipeline_state --key '{\"pipeline\":{\"S\":\"<client>\"},\"run_id\":{\"S\":\"HEALTH\"}}'"
+    },
+    "ResetFailures": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "HEALTH"
+          }
+        },
+        "UpdateExpression": "SET consecutive_failures = :z, last_success_run = :r",
+        "ExpressionAttributeValues": {
+          ":z": {
+            "N": "0"
+          },
+          ":r": {
+            "S": "{% $run_id %}"
+          }
+        }
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "ReleaseLock"
+        }
+      ],
+      "Next": "ReleaseLock",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    },
+    "CountFailure": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::dynamodb:updateItem",
+      "Arguments": {
+        "TableName": "dl_pipeline_state",
+        "Key": {
+          "pipeline": {
+            "S": "{% $client %}"
+          },
+          "run_id": {
+            "S": "HEALTH"
+          }
+        },
+        "UpdateExpression": "ADD consecutive_failures :one SET last_failed_run = :r",
+        "ExpressionAttributeValues": {
+          ":one": {
+            "N": "1"
+          },
+          ":r": {
+            "S": "{% $run_id %}"
+          }
+        },
+        "ReturnValues": "UPDATED_NEW"
+      },
+      "Assign": {
+        "failures": "{% $number($states.result.Attributes.consecutive_failures.N) %}"
+      },
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "Next": "ReleaseLockAfterFailure"
+        }
+      ],
+      "Next": "ReleaseLockAfterFailure",
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Glue.ThrottlingException",
+            "Glue.InternalServiceException",
+            "Glue.OperationTimeoutException",
+            "DynamoDB.ThrottlingException",
+            "DynamoDB.ProvisionedThroughputExceededException",
+            "DynamoDB.InternalServerErrorException",
+            "S3.SlowDownException"
+          ],
+          "IntervalSeconds": 5,
+          "MaxAttempts": 6,
+          "BackoffRate": 2,
+          "JitterStrategy": "FULL"
+        }
+      ]
+    }
+  }
+}

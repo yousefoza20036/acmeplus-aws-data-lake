@@ -1,0 +1,36 @@
+table kpi_money_chain
+	lineageTag: 22146258-f1da-5f18-b349-88c3c376bdba
+
+	column step_order
+		dataType: int64
+		formatString: 0
+		lineageTag: 9cc82329-d36a-5713-b50f-a4e104769e1a
+		summarizeBy: none
+		sourceColumn: step_order
+
+	column step
+		dataType: string
+		lineageTag: b78beac7-bc38-58e3-8e21-4fd2c1eb9d73
+		summarizeBy: none
+		sourceColumn: step
+		sortByColumn: step_order
+
+	column amount
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 38d85150-d622-5154-92a2-212f78979bab
+		summarizeBy: sum
+		sourceColumn: amount
+
+	partition kpi_money_chain = m
+		mode: import
+		source =
+				let
+				    kpi_money_chain_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT 1 AS step_order, 'Paid by users (TTV)' AS step, SUM(ttv_reported) AS amount FROM acmeplus_kpi_dev.kpi_revenue_monthly UNION ALL SELECT 2, 'VAT to tax offices', SUM(vat_amount) FROM acmeplus_kpi_dev.kpi_revenue_monthly UNION ALL SELECT 3, 'Payment partners', SUM(partner_payout) FROM acmeplus_kpi_dev.kpi_revenue_monthly UNION ALL SELECT 4, 'External merchants', SUM(merchant_payout) FROM acmeplus_kpi_dev.kpi_revenue_monthly UNION ALL SELECT 5, 'Platform keeps', SUM(platform_keeps) FROM acmeplus_kpi_dev.kpi_revenue_monthly")
+				in
+				    kpi_money_chain_view
+
+	annotation PBI_NavigationStepName = kpi_money_chain_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,18 @@
+# Streamlit settings for the web dashboard (read when you start it from the repo root:
+#   dashboard\.venv\Scripts\python.exe -m streamlit run dashboard/app.py )
+
+[client]
+toolbarMode = "auto"            # normal menu (Settings stay). NOT "viewer": that also removes Settings. The Deploy
+                                # button is hidden with CSS instead (dashboard/lib/theme.py). The theme: use the app's
+                                # sidebar switch (lib/themeswitch.py): Settings' theme is remembered per page path only
+
+# Accent colour per theme. Only [theme.light] / [theme.dark] here: a plain [theme] section would make Streamlit use
+# one fixed (light) theme and ignore the Windows / browser dark mode.
+[theme.light]
+primaryColor = "#1F5FBF"        # accent blue in light mode
+
+[theme.dark]
+primaryColor = "#4C8DF0"        # accent blue in dark mode (lighter, readable on black)
+
+[browser]
+gatherUsageStats = false        # no usage statistics sent to Streamlit

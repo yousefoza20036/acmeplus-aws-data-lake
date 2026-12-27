@@ -1,0 +1,98 @@
+table kpi_customer_value
+	lineageTag: f45e58b2-2497-5a97-ab6c-426f4ba57a13
+
+	measure 'CLV estimate' = MAX ( kpi_customer_value[clv_estimate] )
+		formatString: #,0.00
+		lineageTag: e35670d9-7fda-5a82-a06c-8025e1a6d159
+
+	measure 'Average payment' = MAX ( kpi_customer_value[avg_payment] )
+		formatString: #,0.00
+		lineageTag: c88c084c-bdc0-5e9d-b24d-84578a9a62a5
+
+	measure 'Median payment' = MAX ( kpi_customer_value[median_payment] )
+		formatString: #,0.00
+		lineageTag: b3a3b772-a26e-553b-80e0-924e62152f70
+
+	measure 'Lifetime days' = MAX ( kpi_customer_value[lifetime_days_avg] )
+		formatString: #,0.0
+		lineageTag: 91ddb4b3-92af-5bfe-b15c-40621c493751
+
+	measure 'Users with 2+ failures' = MAX ( kpi_customer_value[users_with_2plus_failures] )
+		formatString: #,0
+		lineageTag: 314683e3-297d-5819-8d19-4ba5e6494403
+
+	column paying_users
+		dataType: int64
+		formatString: #,0
+		lineageTag: cff48c6f-d8bf-5193-851a-c967cf3612d3
+		summarizeBy: sum
+		sourceColumn: paying_users
+
+	column payments_per_paying_user
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 7734631e-76eb-57e3-8338-a5fe316a93c1
+		summarizeBy: sum
+		sourceColumn: payments_per_paying_user
+
+	column lifetime_days_avg
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 5f45f480-63b3-5180-a497-fedf7c972351
+		summarizeBy: sum
+		sourceColumn: lifetime_days_avg
+
+	column users_with_2plus_failures
+		dataType: int64
+		formatString: #,0
+		lineageTag: 253c3531-e483-5541-ab61-6312589ea970
+		summarizeBy: sum
+		sourceColumn: users_with_2plus_failures
+
+	column avg_payment
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 59512d79-879e-54a9-8093-47ee68d21e40
+		summarizeBy: sum
+		sourceColumn: avg_payment
+
+	column median_payment
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 54484677-e68e-5950-b79b-df1bc361ff72
+		summarizeBy: sum
+		sourceColumn: median_payment
+
+	column arpu_month
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 40bcc7b6-1196-5211-a32f-98dc1e76557e
+		summarizeBy: sum
+		sourceColumn: arpu_month
+
+	column churn_rate_month
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 6f981dee-7916-5187-8a2a-057748b814d3
+		summarizeBy: none
+		sourceColumn: churn_rate_month
+
+	column clv_estimate
+		dataType: double
+		formatString: #,0.00
+		lineageTag: b8a1d895-9f12-5847-9235-707053ca5017
+		summarizeBy: sum
+		sourceColumn: clv_estimate
+
+	partition kpi_customer_value = m
+		mode: import
+		source =
+				let
+				    kpi_customer_value_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_customer_value")
+				in
+				    kpi_customer_value_view
+
+	annotation PBI_NavigationStepName = kpi_customer_value_view
+
+	annotation PBI_ResultType = Table
+

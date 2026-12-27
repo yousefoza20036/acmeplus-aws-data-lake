@@ -1,0 +1,7 @@
+plan_id,plan_name,price,currency,billing_period_days
+P1,Basic Monthly,4.99,USD,30
+P2,Standard Monthly,9.99,USD,30
+P3,Premium Monthly,14.99,USD,30
+P4,Basic Yearly,49.99,USD,365
+P5,Standard Yearly,99.99,USD,365
+P6,Premium Yearly,149.99,USD,365

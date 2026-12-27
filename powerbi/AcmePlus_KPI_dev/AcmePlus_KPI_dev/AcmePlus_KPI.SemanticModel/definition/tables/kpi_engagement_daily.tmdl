@@ -1,0 +1,98 @@
+table kpi_engagement_daily
+	lineageTag: d337616b-1b6b-559c-af7e-18ddd18fdd23
+
+	measure 'Average DAU' = AVERAGE ( kpi_engagement_daily[dau] )
+		formatString: #,0
+		lineageTag: 3888ecb5-eb28-5a72-ac3b-5eb5cd91b881
+
+	measure 'Watch hours per user per day' = AVERAGE ( kpi_engagement_daily[watch_hours_per_user] )
+		formatString: #,0.00
+		lineageTag: baa7ba26-4dfa-5968-9640-b3f1962f8c3f
+
+	measure 'Engaged share of base' = AVERAGE ( kpi_engagement_daily[engaged_share_of_base] )
+		formatString: 0.0%
+		lineageTag: 18e44b3c-1a56-58fe-bb7c-29608bd50f66
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: bdff9bae-e38f-58e9-9f3a-18c9516b771e
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column day_of_week
+		dataType: string
+		lineageTag: 2d44e586-f94b-579b-8a3f-d0766899f848
+		summarizeBy: none
+		sourceColumn: day_of_week
+
+	column dau
+		dataType: int64
+		formatString: #,0
+		lineageTag: 608fe0fe-6dee-5dc9-95b3-ada723ec1c84
+		summarizeBy: sum
+		sourceColumn: dau
+
+	column events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 54fe544e-f031-51b4-89b4-5d84790a9ab0
+		summarizeBy: sum
+		sourceColumn: events
+
+	column plays
+		dataType: int64
+		formatString: #,0
+		lineageTag: c14e2af9-a621-5e57-b0aa-7b910e8754d0
+		summarizeBy: sum
+		sourceColumn: plays
+
+	column watch_hours
+		dataType: double
+		formatString: #,0.00
+		lineageTag: af132887-086d-5c9b-a85c-4f815c5efa2b
+		summarizeBy: sum
+		sourceColumn: watch_hours
+
+	column watch_hours_per_user
+		dataType: double
+		formatString: #,0.00
+		lineageTag: 16cee4d4-bcdf-56cc-93c9-ad9a4b946123
+		summarizeBy: sum
+		sourceColumn: watch_hours_per_user
+
+	column play_share
+		dataType: double
+		formatString: 0.00%
+		lineageTag: 57aaf48f-c2c0-5496-843b-7cfbb439c825
+		summarizeBy: none
+		sourceColumn: play_share
+
+	column active_base
+		dataType: int64
+		formatString: #,0
+		lineageTag: 1e6e6a52-37d1-501e-a3bd-98efac63f3fe
+		summarizeBy: sum
+		sourceColumn: active_base
+
+	column engaged_share_of_base
+		dataType: double
+		formatString: 0.00%
+		lineageTag: b3d5f604-3d7b-5184-a9cb-cbfb71c063ad
+		summarizeBy: none
+		sourceColumn: engaged_share_of_base
+
+	partition kpi_engagement_daily = m
+		mode: import
+		source =
+				let
+				    kpi_engagement_daily_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT * FROM acmeplus_kpi_dev.kpi_engagement_daily")
+				in
+				    kpi_engagement_daily_view
+
+	annotation PBI_NavigationStepName = kpi_engagement_daily_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,152 @@
+table Notes
+	lineageTag: 7a9a0f60-f6d4-5e92-b2f2-5d861152faf3
+
+	column page
+		dataType: string
+		lineageTag: 941dfab3-29cf-535a-98c0-3242f9dee3ad
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [page]
+
+	column panel
+		dataType: string
+		lineageTag: a482ad6d-f022-53c0-9e91-25514481e5e1
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [panel]
+
+	column ord
+		dataType: int64
+		lineageTag: 9414f81f-bf67-54d0-a7ac-f02bda98208a
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [ord]
+
+	column line
+		dataType: string
+		lineageTag: 655d9158-fea5-5c35-972f-dd9294a149b4
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [line]
+		sortByColumn: ord
+
+	column color
+		dataType: string
+		lineageTag: 46b6edf8-06c5-5922-ab26-34724920ac5f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [color]
+
+	partition Notes = calculated
+		mode: import
+		source =
+				VAR ttv = SUM ( kpi_revenue_monthly[ttv_reported] )
+				VAR keeps = SUM ( kpi_revenue_monthly[platform_keeps] )
+				VAR vat = SUM ( kpi_revenue_monthly[vat_amount] )
+				VAR partner = SUM ( kpi_revenue_monthly[partner_payout] )
+				VAR merchant = SUM ( kpi_revenue_monthly[merchant_payout] )
+				VAR risk = SUM ( kpi_revenue_monthly[revenue_at_risk] )
+				VAR refundAmt = - SUM ( kpi_revenue_monthly[refunds] )
+				VAR succ = SUM ( kpi_revenue_monthly[successful_transactions] )
+				VAR fails = SUM ( kpi_revenue_monthly[failed_transactions] )
+				VAR sr = DIVIDE ( succ, succ + fails )
+				VAR firstM = MIN ( kpi_revenue_monthly[month_start] )
+				VAR lastDay = MAX ( kpi_subscriptions_daily[full_date] )
+				VAR baseDay = CALCULATE ( MAX ( kpi_subscriptions_daily[full_date] ), NOT ISBLANK ( kpi_subscriptions_daily[active_base] ) )
+				VAR lastBase = CALCULATE ( MAX ( kpi_subscriptions_daily[active_base] ), kpi_subscriptions_daily[full_date] = baseDay )
+				VAR mrrDay = MAX ( kpi_mrr_month_end[full_date] )
+				VAR mrr = CALCULATE ( SUM ( kpi_mrr_month_end[mrr] ), kpi_mrr_month_end[full_date] = mrrDay )
+				VAR arr = CALCULATE ( SUM ( kpi_mrr_month_end[arr] ), kpi_mrr_month_end[full_date] = mrrDay )
+				VAR attempted = SUM ( kpi_subscriptions_monthly[acquisitions_attempted] )
+				VAR billable = SUM ( kpi_subscriptions_monthly[billable_acquisitions] )
+				VAR churn = SUM ( kpi_subscriptions_monthly[churn] )
+				VAR vol = SUM ( kpi_subscriptions_monthly[voluntary_churn] )
+				VAR invol = SUM ( kpi_subscriptions_monthly[involuntary_churn] )
+				VAR neverAct = SUM ( kpi_subscriptions_monthly[never_activated] )
+				VAR instant = SUM ( kpi_subscriptions_monthly[instant_churns] )
+				VAR recon = SUM ( kpi_subscriptions_monthly[reconnections] )
+				VAR renewRate = DIVIDE ( SUM ( kpi_subscriptions_monthly[renewals_paid] ), SUM ( kpi_subscriptions_monthly[renewals_due] ) )
+				VAR clv = MAX ( kpi_customer_value[clv_estimate] )
+				VAR arpuM = MAX ( kpi_customer_value[arpu_month] )
+				VAR churnM = MAX ( kpi_customer_value[churn_rate_month] )
+				VAR life = MAX ( kpi_customer_value[lifetime_days_avg] )
+				VAR u2 = MAX ( kpi_customer_value[users_with_2plus_failures] )
+				VAR bl = ADDCOLUMNS ( VALUES ( kpi_revenue_breakdown_monthly[business_line] ), "k", CALCULATE ( SUM ( kpi_revenue_breakdown_monthly[platform_keeps] ) ) )
+				VAR topBL = MAXX ( TOPN ( 1, bl, [k], DESC ), kpi_revenue_breakdown_monthly[business_line] )
+				VAR topBLShare = DIVIDE ( MAXX ( TOPN ( 1, bl, [k], DESC ), [k] ), keeps )
+				VAR meth = ADDCOLUMNS ( VALUES ( kpi_revenue_breakdown_monthly[method] ), "fr", CALCULATE ( DIVIDE ( SUM ( kpi_revenue_breakdown_monthly[failed_transactions] ), SUM ( kpi_revenue_breakdown_monthly[successful_transactions] ) + SUM ( kpi_revenue_breakdown_monthly[failed_transactions] ) ) ) )
+				VAR worstMethod = MAXX ( TOPN ( 1, meth, [fr], DESC ), kpi_revenue_breakdown_monthly[method] )
+				VAR worstMethodRate = MAXX ( TOPN ( 1, meth, [fr], DESC ), [fr] )
+				VAR mg = FILTER ( kpi_margin_by_plan_method, kpi_margin_by_plan_method[ttv_reported] > 0 )
+				VAR bestKeep = MAXX ( TOPN ( 1, mg, kpi_margin_by_plan_method[keep_share], DESC ), kpi_margin_by_plan_method[plan_name] & " + " & kpi_margin_by_plan_method[method] & " (" & FORMAT ( kpi_margin_by_plan_method[keep_share], "0.0%" ) & ")" )
+				VAR worstKeep = MAXX ( TOPN ( 1, mg, kpi_margin_by_plan_method[keep_share], ASC ), kpi_margin_by_plan_method[plan_name] & " + " & kpi_margin_by_plan_method[method] & " (" & FORMAT ( kpi_margin_by_plan_method[keep_share], "0.0%" ) & ")" )
+				VAR expansion = SUM ( kpi_plan_changes_monthly[expansion_mrr] )
+				VAR contraction = SUM ( kpi_plan_changes_monthly[contraction_mrr] )
+				VAR ups = SUM ( kpi_plan_changes_monthly[upgrades] )
+				VAR downs = SUM ( kpi_plan_changes_monthly[downgrades] )
+				VAR upLow = SUM ( kpi_plan_changes_monthly[upgrades_lowering_mrr] )
+				VAR unknownPrev = SUM ( kpi_plan_changes_monthly[unknown_previous_plan] )
+				VAR fullM = MAXX ( FILTER ( VALUES ( kpi_engagement_monthly[month_start] ), EOMONTH ( kpi_engagement_monthly[month_start], 0 ) <= lastDay ), kpi_engagement_monthly[month_start] )
+				VAR mau = CALCULATE ( SUM ( kpi_engagement_monthly[mau] ), kpi_engagement_monthly[month_start] = fullM )
+				VAR stick = CALCULATE ( SUM ( kpi_engagement_monthly[stickiness_dau_mau] ), kpi_engagement_monthly[month_start] = fullM )
+				VAR avgDau = AVERAGE ( kpi_engagement_daily[dau] )
+				VAR engaged = AVERAGE ( kpi_engagement_daily[engaged_share_of_base] )
+				VAR dormant = SUM ( kpi_dormant_subscribers[dormant_subscribers] )
+				VAR activeNow = SUM ( kpi_dormant_subscribers[active_subscribers] )
+				VAR ret30 = DIVIDE ( SUM ( kpi_cohort_retention[retained_30d] ), SUM ( kpi_cohort_retention[eligible_30d] ) )
+				VAR ret60 = DIVIDE ( SUM ( kpi_cohort_retention[retained_60d] ), SUM ( kpi_cohort_retention[eligible_60d] ) )
+				VAR pr = FILTER ( kpi_promo_performance, kpi_promo_performance[promo_code] <> "NONE" )
+				VAR noPromoRate = CALCULATE ( SUM ( kpi_promo_performance[billable_rate] ), kpi_promo_performance[promo_code] = "NONE" )
+				VAR bestPromo = MAXX ( TOPN ( 1, pr, kpi_promo_performance[billable_rate], DESC ), kpi_promo_performance[promo_code] & " (" & FORMAT ( kpi_promo_performance[billable_rate], "0.0%" ) & ")" )
+				VAR hrs = ADDCOLUMNS ( VALUES ( kpi_payments_time[hour_utc] ), "n", CALCULATE ( SUM ( kpi_payments_time[successful_transactions] ) + SUM ( kpi_payments_time[failed_transactions] ) ) )
+				VAR busy = CONCATENATEX ( TOPN ( 2, hrs, [n], DESC ), FORMAT ( kpi_payments_time[hour_utc], "00" ) & ":00", " and ", kpi_payments_time[hour_utc], ASC )
+				VAR wd = ADDCOLUMNS ( VALUES ( kpi_payments_time[day_of_week] ), "r", CALCULATE ( DIVIDE ( SUM ( kpi_payments_time[successful_transactions] ), SUM ( kpi_payments_time[successful_transactions] ) + SUM ( kpi_payments_time[failed_transactions] ) ) ) )
+				VAR worstDay = MAXX ( TOPN ( 1, wd, [r], ASC ), kpi_payments_time[day_of_week] )
+				VAR badRefunds = CALCULATE ( SUM ( kpi_data_quality[value] ), kpi_data_quality[check_name] = "refunds of FAILED payments" )
+				VAR refGaps = CALCULATE ( SUM ( kpi_data_quality[value] ), LEFT ( kpi_data_quality[check_name], 7 ) = "ref gap" )
+				VAR inferred = CALCULATE ( SUM ( kpi_data_quality[value] ), kpi_data_quality[check_name] = "subscription events with plan inferred" )
+				VAR quar = CALCULATE ( SUM ( kpi_data_quality[value] ), LEFT ( kpi_data_quality[check_name], 10 ) = "quarantine" )
+				VAR nKpi = COUNTROWS ( kpi_dictionary )
+				RETURN
+				UNION (
+				    ROW ( "page", "overview", "panel", "findings", "ord", 1, "line", "• Users paid " & FORMAT ( ttv, "#,0" ) & " USD (TTV); the platform keeps " & FORMAT ( keeps, "#,0" ) & " USD = " & FORMAT ( DIVIDE ( keeps, ttv ), "0.0%" ) & " of every USD.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "findings", "ord", 2, "line", "• MRR " & FORMAT ( mrr, "#,0" ) & " USD (ARR " & FORMAT ( arr, "#,0" ) & ") on " & FORMAT ( lastBase, "#,0" ) & " active subscriptions.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "findings", "ord", 3, "line", "• Net adds " & FORMAT ( billable - churn, "#,0" ) & ": " & FORMAT ( billable, "#,0" ) & " paying sign-ups vs " & FORMAT ( churn, "#,0" ) & " cancels.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "findings", "ord", 4, "line", "• Churn: " & FORMAT ( DIVIDE ( vol, churn ), "0.0%" ) & " chose to leave, " & FORMAT ( DIVIDE ( invol, churn ), "0.0%" ) & " lost on a failed renewal.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "findings", "ord", 5, "line", "• " & FORMAT ( sr, "0.0%" ) & " of payments succeed; failed ones were worth " & FORMAT ( risk, "#,0" ) & " USD.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "readfirst", "ord", 6, "line", "• Data " & FORMAT ( firstM, "mmm yyyy" ) & " – " & FORMAT ( lastDay, "yyyy-mm-dd" ) & "; the last month is partial.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "readfirst", "ord", 7, "line", "• Tiles marked last full month show " & FORMAT ( fullM, "mmmm yyyy" ) & ", the last complete month.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "readfirst", "ord", 8, "line", "• All data is fake; VAT, partner and merchant shares are made-up rates.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "readfirst", "ord", 9, "line", "• CLV " & FORMAT ( clv, "#,0" ) & " USD is an estimate: monthly ARPU ÷ monthly churn rate.", "color", "#101826" ),
+				    ROW ( "page", "overview", "panel", "readfirst", "ord", 10, "line", IF ( badRefunds > 0, "• " & FORMAT ( badRefunds, "#,0" ) & " refunds point to FAILED payments (a generator bug, kept visible).", "• No refund points to a failed payment." ), "color", "#E8553D" ),
+				    ROW ( "page", "revenue", "panel", "takeaway", "ord", 11, "line", FORMAT ( ttv, "#,0" ) & " USD paid · VAT " & FORMAT ( DIVIDE ( vat, ttv ), "0.0%" ) & " · partners + merchants " & FORMAT ( DIVIDE ( partner + merchant, ttv ), "0.0%" ) & " · kept " & FORMAT ( DIVIDE ( keeps, ttv ), "0.0%" ), "color", "#566070" ),
+				    ROW ( "page", "revenue", "panel", "note", "ord", 12, "line", "• Each step takes its share of what is left: VAT first, then the payment partner, then the merchant.", "color", "#101826" ),
+				    ROW ( "page", "revenue", "panel", "note", "ord", 13, "line", "• Best margin: " & bestKeep & "; worst: " & worstKeep & ".", "color", "#101826" ),
+				    ROW ( "page", "revenue", "panel", "note", "ord", 14, "line", "• Refunds returned " & FORMAT ( refundAmt, "#,0" ) & " USD; TTV already has them taken out.", "color", "#101826" ),
+				    ROW ( "page", "mix", "panel", "takeaway", "ord", 15, "line", "Top business line: " & topBL & " (" & FORMAT ( topBLShare, "0.0%" ) & " of what the platform keeps)", "color", "#566070" ),
+				    ROW ( "page", "mix", "panel", "note", "ord", 16, "line", "• Carrier billing pays the partner the most, so the same price keeps less.", "color", "#101826" ),
+				    ROW ( "page", "mix", "panel", "note", "ord", 17, "line", "• Partner-services plans hand most of the rest to the external merchant.", "color", "#101826" ),
+				    ROW ( "page", "growth", "panel", "takeaway", "ord", 18, "line", "Base " & FORMAT ( lastBase, "#,0" ) & " on " & FORMAT ( baseDay, "yyyy-mm-dd" ) & " · billable rate " & FORMAT ( DIVIDE ( billable, attempted ), "0.0%" ) & " · " & FORMAT ( recon, "#,0" ) & " came back", "color", "#566070" ),
+				    ROW ( "page", "growth", "panel", "note", "ord", 19, "line", "• " & FORMAT ( neverAct, "#,0" ) & " sign-ups never activated: their first payment failed, so they are not in the base.", "color", "#101826" ),
+				    ROW ( "page", "growth", "panel", "note", "ord", 20, "line", "• Net adds = paying sign-ups − cancels; the base line is the daily snapshot.", "color", "#101826" ),
+				    ROW ( "page", "churn", "panel", "takeaway", "ord", 21, "line", FORMAT ( churn, "#,0" ) & " cancels · renewals paid " & FORMAT ( renewRate, "0.0%" ) & " · 30-day retention " & FORMAT ( ret30, "0.0%" ), "color", "#566070" ),
+				    ROW ( "page", "churn", "panel", "note", "ord", 22, "line", "• " & FORMAT ( instant, "#,0" ) & " cancels came within 24 h of the start = " & FORMAT ( DIVIDE ( instant, billable ), "0.0%" ) & " of paying sign-ups (instant churn).", "color", "#101826" ),
+				    ROW ( "page", "churn", "panel", "note", "ord", 23, "line", "• 60-day retention: " & FORMAT ( ret60, "0.0%" ) & " (only cohorts old enough are counted).", "color", "#101826" ),
+				    ROW ( "page", "churn", "panel", "note", "ord", 24, "line", "• Monthly churn " & FORMAT ( churnM, "0.0%" ) & " → average lifetime of a payer " & FORMAT ( life, "0" ) & " days so far.", "color", "#101826" ),
+				    ROW ( "page", "mrr", "panel", "takeaway", "ord", 25, "line", "MRR " & FORMAT ( mrr, "#,0" ) & " USD · plan changes added " & FORMAT ( expansion, "#,0" ) & " and removed " & FORMAT ( - contraction, "#,0" ) & " USD per month", "color", "#566070" ),
+				    ROW ( "page", "mrr", "panel", "note", "ord", 26, "line", "• " & FORMAT ( ups, "#,0" ) & " upgrades and " & FORMAT ( downs, "#,0" ) & " downgrades; " & FORMAT ( upLow, "#,0" ) & " upgrades lowered MRR (yearly vs monthly prices).", "color", "#101826" ),
+				    ROW ( "page", "mrr", "panel", "note", "ord", 27, "line", "• Best promo billable rate: " & bestPromo & " vs " & FORMAT ( noPromoRate, "0.0%" ) & " without a code.", "color", "#101826" ),
+				    ROW ( "page", "mrr", "panel", "note", "ord", 28, "line", IF ( unknownPrev > 0, "• " & FORMAT ( unknownPrev, "#,0" ) & " plan changes have no known previous plan.", "• Every plan change has a known previous plan." ), "color", "#101826" ),
+				    ROW ( "page", "usage", "panel", "takeaway", "ord", 29, "line", "MAU " & FORMAT ( mau, "#,0" ) & " in " & FORMAT ( fullM, "mmm yyyy" ) & " · stickiness " & FORMAT ( stick, "0.0%" ) & " · " & FORMAT ( DIVIDE ( dormant, activeNow ), "0.0%" ) & " of active subscribers are dormant", "color", "#566070" ),
+				    ROW ( "page", "usage", "panel", "note", "ord", 30, "line", "• On an average day " & FORMAT ( avgDau, "#,0" ) & " users play something = " & FORMAT ( engaged, "0.0%" ) & " of the base.", "color", "#101826" ),
+				    ROW ( "page", "usage", "panel", "note", "ord", 31, "line", "• Dormant = active, but no usage in the last 7 days: the first to churn.", "color", "#E8553D" ),
+				    ROW ( "page", "payments", "panel", "takeaway", "ord", 32, "line", "Success rate " & FORMAT ( sr, "0.0%" ) & " · busiest hours (UTC) " & busy & " · weakest day " & worstDay, "color", "#566070" ),
+				    ROW ( "page", "payments", "panel", "note", "ord", 33, "line", "• Highest failure rate: " & worstMethod & " (" & FORMAT ( worstMethodRate, "0.0%" ) & ").", "color", "#101826" ),
+				    ROW ( "page", "payments", "panel", "note", "ord", 34, "line", "• " & FORMAT ( u2, "#,0" ) & " users failed to pay at least twice.", "color", "#101826" ),
+				    ROW ( "page", "quality", "panel", "takeaway", "ord", 35, "line", FORMAT ( quar, "#,0" ) & " rows in quarantine · " & FORMAT ( inferred, "#,0" ) & " plans inferred · reference gaps: " & FORMAT ( refGaps, "0" ), "color", "#566070" ),
+				    ROW ( "page", "quality", "panel", "note", "ord", 36, "line", IF ( refGaps = 0, "• Every payment finds its VAT, partner and business-line rate.", "• Some payments miss a reference rate: they count as 0 %." ), "color", "#101826" ),
+				    ROW ( "page", "quality", "panel", "note", "ord", 37, "line", IF ( badRefunds > 0, "• " & FORMAT ( badRefunds, "#,0" ) & " refunds of FAILED payments: a known generator bug.", "• No refunds of failed payments." ), "color", "#E8553D" ),
+				    ROW ( "page", "kpis", "panel", "takeaway", "ord", 38, "line", FORMAT ( nKpi, "0" ) & " KPIs in 7 groups · flow = can be summed, snapshot = never summed over time", "color", "#566070" ),
+				    ROW ( "page", "all", "panel", "footer", "ord", 39, "line", "Source: Acme Plus data lake (Athena · acmeplus_kpi) · data " & FORMAT ( firstM, "mmm yyyy" ) & " – " & FORMAT ( lastDay, "yyyy-mm-dd" ) & " · times UTC · amounts in USD · 100% fake data", "color", "#566070" )
+				)
+

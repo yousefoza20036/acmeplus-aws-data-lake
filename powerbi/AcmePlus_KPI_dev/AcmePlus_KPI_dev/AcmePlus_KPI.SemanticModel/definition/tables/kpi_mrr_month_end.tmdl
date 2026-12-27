@@ -1,0 +1,89 @@
+table kpi_mrr_month_end
+	lineageTag: aa53ed6b-56e7-5822-8559-59cef7780b2e
+
+	measure 'MRR latest' = VAR d = MAX ( kpi_mrr_month_end[full_date] ) RETURN CALCULATE ( SUM ( kpi_mrr_month_end[mrr] ), kpi_mrr_month_end[full_date] = d )
+		formatString: #,0.00
+		lineageTag: 1449aa30-20ff-5ed6-92da-f32a07b1bed3
+
+	measure 'ARR latest' = VAR d = MAX ( kpi_mrr_month_end[full_date] ) RETURN CALCULATE ( SUM ( kpi_mrr_month_end[arr] ), kpi_mrr_month_end[full_date] = d )
+		formatString: #,0.00
+		lineageTag: 8cd73d33-d101-57e0-8c0c-5404bd7bb9c8
+
+	measure 'Subtitle MRR' = "Snapshot on " & FORMAT ( MAX ( kpi_mrr_month_end[full_date] ), "yyyy-mm-dd" ) & " · yearly plans count price ÷ 12"
+		lineageTag: 4e7d82c3-d47e-5004-a313-3ac6c41a47a6
+
+	column full_date
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 8c6e9290-cb18-58c8-91a4-d6524dafbf37
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column year
+		dataType: int64
+		formatString: 0
+		lineageTag: 05501bbb-37cd-5229-8a03-b6188973d040
+		summarizeBy: none
+		sourceColumn: year
+
+	column month
+		dataType: int64
+		formatString: 0
+		lineageTag: 3b6af64c-f1dc-52d3-9114-ebc6d8a102fb
+		summarizeBy: none
+		sourceColumn: month
+
+	column plan_name
+		dataType: string
+		lineageTag: 2e6e0819-5b8c-5dad-912e-57adf2775112
+		summarizeBy: none
+		sourceColumn: plan_name
+
+	column billing_cycle
+		dataType: string
+		lineageTag: 8d19c42c-8b30-5e05-a929-41e89439c278
+		summarizeBy: none
+		sourceColumn: billing_cycle
+
+	column active_subscriptions
+		dataType: int64
+		formatString: #,0
+		lineageTag: 45c9a48d-2f7e-59d4-ac68-a9232020a6b2
+		summarizeBy: sum
+		sourceColumn: active_subscriptions
+
+	column mrr
+		dataType: double
+		formatString: #,0.00
+		lineageTag: a935fe4d-eb93-55f7-bf34-2bb0ece33b8c
+		summarizeBy: sum
+		sourceColumn: mrr
+
+	column arr
+		dataType: double
+		formatString: #,0.00
+		lineageTag: ef308a12-d2a8-5b1f-ac35-aff407585818
+		summarizeBy: sum
+		sourceColumn: arr
+
+	column is_latest
+		dataType: int64
+		formatString: 0
+		lineageTag: 585fe098-2a54-5e32-8196-f1cb3548e134
+		summarizeBy: none
+		sourceColumn: is_latest
+
+	partition kpi_mrr_month_end = m
+		mode: import
+		source =
+				let
+				    kpi_mrr_month_end_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT v.*, CASE WHEN v.full_date = (SELECT MAX(full_date) FROM acmeplus_kpi_dev.kpi_mrr_month_end) THEN 1 ELSE 0 END AS is_latest FROM acmeplus_kpi_dev.kpi_mrr_month_end v")
+				in
+				    kpi_mrr_month_end_view
+
+	annotation PBI_NavigationStepName = kpi_mrr_month_end_view
+
+	annotation PBI_ResultType = Table
+

@@ -1,0 +1,28 @@
+table kpi_churn_split
+	lineageTag: a03b15fc-68bd-5b08-952f-22f54b476d65
+
+	column churn_type
+		dataType: string
+		lineageTag: e29eb193-ebec-5b99-b85f-18ad4f64cc82
+		summarizeBy: none
+		sourceColumn: churn_type
+
+	column subscribers
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0a1b725d-8969-5a44-9e57-dc6c3ef0036e
+		summarizeBy: sum
+		sourceColumn: subscribers
+
+	partition kpi_churn_split = m
+		mode: import
+		source =
+				let
+				    kpi_churn_split_view = Odbc.Query("dsn=AcmePlusAthena", "SELECT 'Voluntary' AS churn_type, SUM(voluntary_churn) AS subscribers FROM acmeplus_kpi_dev.kpi_subscriptions_monthly UNION ALL SELECT 'Failed renewal', SUM(involuntary_churn) FROM acmeplus_kpi_dev.kpi_subscriptions_monthly UNION ALL SELECT 'Never activated', SUM(never_activated) FROM acmeplus_kpi_dev.kpi_subscriptions_monthly")
+				in
+				    kpi_churn_split_view
+
+	annotation PBI_NavigationStepName = kpi_churn_split_view
+
+	annotation PBI_ResultType = Table
+
