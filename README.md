@@ -5,6 +5,50 @@ Fake daily files land in S3 → a gatekeeper checks them → Glue cleans them (s
 → 19 data-quality checks run → Athena KPI views → Power BI dashboard. Everything is built with **AWS CDK (TypeScript)**
 and runs by itself every day at **10:00 Cairo**.
 
+![Architecture: nine steps from raw files to dashboards](docs/architecture.png)
+
+## The dashboard
+
+14 pages in Streamlit + DuckDB. The numbers come from the lake itself: **$19.0M revenue, 264k active subscriptions and
+1.06M successful payments, all generated**. No real customers, no real money.
+
+![Overview page of the web dashboard](docs/screenshots/overview.png)
+
+<details>
+<summary><b>See the other 13 pages</b></summary>
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="docs/screenshots/revenue.png"><img src="docs/screenshots/revenue.png" alt="Revenue page"></a><br><b>Revenue</b><br>Where does the money come from?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/subscribers.png"><img src="docs/screenshots/subscribers.png" alt="Subscribers page"></a><br><b>Subscribers</b><br>Who joins, who leaves, and why?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/retention.png"><img src="docs/screenshots/retention.png" alt="Retention page"></a><br><b>Retention</b><br>How many are still here after N months?</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="docs/screenshots/engagement.png"><img src="docs/screenshots/engagement.png" alt="Engagement page"></a><br><b>Engagement</b><br>Do subscribers use the app?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/payments.png"><img src="docs/screenshots/payments.png" alt="Payments page"></a><br><b>Payments</b><br>Which charges fail, and when?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/promotions.png"><img src="docs/screenshots/promotions.png" alt="Promotions & value page"></a><br><b>Promotions & value</b><br>Do promo codes bring people who stay?</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="docs/screenshots/app-versions.png"><img src="docs/screenshots/app-versions.png" alt="App versions page"></a><br><b>App versions</b><br>Who is on which version?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/data-quality.png"><img src="docs/screenshots/data-quality.png" alt="Data quality page"></a><br><b>Data quality</b><br>Can the numbers be trusted?</td>
+<td width="33%" valign="top"><a href="docs/screenshots/kpi-catalog.png"><img src="docs/screenshots/kpi-catalog.png" alt="KPI catalog page"></a><br><b>KPI catalog</b><br>What does each KPI mean?</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="docs/screenshots/explorer.png"><img src="docs/screenshots/explorer.png" alt="Explorer page"></a><br><b>Explorer</b><br>Build any chart</td>
+<td width="33%" valign="top"><a href="docs/screenshots/my-board.png"><img src="docs/screenshots/my-board.png" alt="My board page"></a><br><b>My board</b><br>Your pinned charts</td>
+<td width="33%" valign="top"><a href="docs/screenshots/targets.png"><img src="docs/screenshots/targets.png" alt="Targets page"></a><br><b>Targets</b><br>Goals with progress</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="docs/screenshots/watch-rules.png"><img src="docs/screenshots/watch-rules.png" alt="Watch rules page"></a><br><b>Watch rules</b><br>Alerts when a KPI crosses a line</td>
+</tr>
+</table>
+
+</details>
+
+The targets, watch rules and pinned charts in the pictures are examples. How it works: [section 13](#13-web-dashboard).
+
+## The project in short
+
 - Region `eu-north-1` · stage `dev` (every name ends with `-dev` / `_dev`)
 - All data is fake. Amounts in USD, times in UTC (the web dashboard shows them in your own time zone).
 - **55 KPIs in 18 Athena views**: [sql/views/](sql/views/), with every definition and formula in [kpi_dictionary.sql](sql/views/kpi_dictionary.sql).
