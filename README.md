@@ -1,7 +1,7 @@
 # Acme Plus data lake
 
 A complete, config-driven data lake on AWS for **Acme Plus**, a fake subscription streaming service.
-Fake daily files land in S3 → a gatekeeper checks them → Glue cleans them (silver) → builds a star schema (gold, Iceberg)
+Fake daily files (JSON and CSV) land in S3 → a gatekeeper checks them → Glue cleans them (silver) → builds a star schema (gold, Iceberg)
 → 19 data-quality checks run → Athena KPI views → Power BI dashboard. Everything is built with **AWS CDK (TypeScript)**
 and runs by itself every day at **10:00 Cairo**.
 
@@ -9,8 +9,8 @@ and runs by itself every day at **10:00 Cairo**.
 
 ## The dashboard
 
-14 pages in Streamlit + DuckDB. The numbers come from the lake itself: **$19.0M revenue, 264k active subscriptions and
-1.06M successful payments, all generated**. No real customers, no real money.
+14 pages in Streamlit + DuckDB. The numbers come from the lake itself: **$25.6M revenue, 297k active subscriptions and
+12.7M usage events, all generated** (1 July 2026 to 11 March 2027). No real customers, no real money.
 
 ![Overview page of the web dashboard](docs/screenshots/overview.png)
 
